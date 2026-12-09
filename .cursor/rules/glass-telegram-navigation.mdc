@@ -1,0 +1,29 @@
+---
+description: Boz client — Telegram-like colorful glass navigation
+alwaysApply: true
+---
+
+# Glass / Telegram-like navigation (Boz client)
+
+**Client (Boz)** asked for **colorful navigation like Telegram**, with **glass**. Keep this as the target look when touching nav.
+
+## What to reuse (do not invent a new nav)
+
+- Bottom tabs: `MainBottomNav` + `LiquidGlassSurface` (`lib/features/main/presentation/widgets/main_bottom_nav.dart`)
+- Top bar: `AppTelegramNavBar` (`lib/core/widgets/app_page_header.dart`) — iOS/Telegram chevron, centered title
+- Glass circles: `CircleWidgetSurface` with `CircleWidgetVariant.glass`
+
+## Look (Boz screenshot — Telegram iOS tab bar)
+
+- Floating bar **capsule 64 tall**, radius 32, padding 4, side inset 16. Milky white glass.
+- Selected tab: **same rounded rectangle on every tab**, radius **60**, brand tint @ ~18% + **brand** icon and label. It fills the tab slot so every selection is the same size.
+- Unselected: dark grey/black icon + label (not muted grey-on-grey)
+- No extra shadow on the selected chip — color wash only
+- Light: frosted white. Dark: frosted dark glass, same brand selected tint
+- Content scrolls underneath (`overlayExtent`)
+
+## Do not
+
+- Replace glass with a Material `NavigationBar` / solid grey bar unless the user explicitly asks
+- Drop brand color from the selected tab
+- Build a second bottom-nav implementation

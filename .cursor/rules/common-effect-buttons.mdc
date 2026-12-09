@@ -1,0 +1,26 @@
+---
+description: Common effect buttons — CircleWidgetSurface / CommonEffectButton
+alwaysApply: true
+---
+
+# Common effect buttons
+
+## Small circle (56×56)
+
+Use `CircleWidgetSurface` for icon circles (home app bar, etc.).
+
+## Full-width / pill secondary CTA — **remember this style**
+
+Reference: filter dark **Сбросить**.
+
+Use `CommonEffectButton` (`lib/core/widgets/common_effect_button.dart`):
+
+- Height 56, radius **100** (pill)
+- Dark: Common fill (black @ 10%) + Common shadow + soft rim + **white** label
+- Built on `CommonEffectSurface`
+
+Reuse this for other secondary / outline CTAs when asked (same Common, not a new style).
+
+## Primary dark CTA
+
+Filter **Применить**: `AppPrimaryButton` — dark uses **Gradient 600**, black label, pill radius 100 on filter screen.

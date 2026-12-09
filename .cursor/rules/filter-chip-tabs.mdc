@@ -1,0 +1,46 @@
+---
+description: Figma filter/category tab styling — do not change unselected/selected colors
+alwaysApply: true
+---
+
+# Filter & category tabs (chips)
+
+**Do not change** unselected/selected tab styling unless the user explicitly requests it in Figma.
+
+## Single source of truth
+
+Reuse `AppFilterChip` (`lib/core/widgets/app_filter_chip.dart`) or `CategoryNameChip` (wraps it).
+Import constants from `AppFilterChip` — never hardcode alternate greys, whites, or brand tints.
+
+## Unselected (every screen, every feature)
+
+| Property | Value |
+|----------|-------|
+| Background | **Transparent** (`Colors.transparent`) |
+| Border | **1px** `AppColors.grey200` (`#E6E6E6`) |
+| Text | **Body 2** `AppColors.grey600` (`#7F7F7F`), 15px w400 |
+| Height | **40px** fixed |
+| Radius | **16px** |
+| Padding | **8px** vertical, **16px** horizontal |
+| Layout | **Hug text width** (`Row` + `mainAxisSize: min`) inside `Wrap`, **8px** gap — flows like text, multiple chips per row |
+
+## Selected
+
+| Property | Value |
+|----------|-------|
+| Background | **brand100** (`#C09360`) |
+| Text | **White**, 14px w500 |
+| Border | none |
+
+## Applies to
+
+Category **detail sub-tabs**, blog filters, notifications filters, order filters, volume tabs, and any new filter/tab UI.
+
+**Does NOT apply to** the main **Категории / Catalog** grid (`CategoriesScreen` + `CategoryGridCard`) — that page keeps icon cards in a 2-column grid. Never replace it with text chips unless the user explicitly asks.
+
+## Forbidden without explicit user request
+
+- White/grey100 fill on unselected tabs
+- `brand300` or other colors for unselected label/border
+- Full-width chips in a single column (must wrap by text width)
+- Duplicating chip UI instead of `AppFilterChip`

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#14100C</color>
+    <color name="notification_color">#C09360</color>
+    <!-- 1-alpha, not #00000000: Samsung One UI treats fully transparent as
+         unset and keeps recomputing status-bar icon contrast. -->
+    <color name="system_bar_scrim">#01000000</color>
+</resources>

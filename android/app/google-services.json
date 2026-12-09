@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "346974392259",
+    "project_id": "carpro-mobile",
+    "storage_bucket": "carpro-mobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:346974392259:android:10feaa0144d2f0f0b43776",
+        "android_client_info": {
+          "package_name": "uz.carpro.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDGlYT9QoNYZAWM3QVB69srsH3UR5ZG8Pw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
