@@ -2,13 +2,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_palette.dart';
-import '../../../../app/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_session_provider.dart';
-import '../../../config/presentation/providers/remote_config_provider.dart';
 import '../../../banners/presentation/providers/banners_provider.dart';
 import '../../../blog/providers/blog_provider.dart';
 import '../../../brands/presentation/providers/brands_provider.dart';
@@ -107,9 +104,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         ? null
         : ref.watch(userStatusProvider).asData?.value;
     final bannersAsync = ref.watch(bannersProvider);
-    final supportPhone =
-        ref.watch(remoteConfigProvider).asData?.value.supportPhone.trim() ??
-            '';
 
     final header = authSession.isGuest
         ? const HomeGuestHeader()
@@ -203,47 +197,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ),
               ),
             ),
-            Positioned(
-              right: 16,
-              bottom: MainBottomNav.overlayExtent(context) + 12,
-              child: _HomeQuickContact(phone: supportPhone),
-            ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HomeQuickContact extends StatelessWidget {
-  const _HomeQuickContact({required this.phone});
-
-  final String phone;
-
-  Future<void> _open(BuildContext context) async {
-    final digits = phone.replaceAll(RegExp(r'[^\d+]'), '');
-    if (digits.isNotEmpty) {
-      final launched = await launchUrl(Uri(scheme: 'tel', path: digits));
-      if (launched || !context.mounted) return;
-    }
-    if (!context.mounted) return;
-    context.push(RouteNames.contactUs);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.brand100,
-      elevation: 4,
-      shadowColor: const Color(0x33000000),
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: () => _open(context),
-        child: const SizedBox(
-          width: 56,
-          height: 56,
-          child: Icon(Icons.phone_rounded, color: AppColors.white, size: 26),
         ),
       ),
     );
