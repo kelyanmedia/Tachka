@@ -30,6 +30,7 @@ class _WishlistScreenState extends ConsumerState<WishlistScreen> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final productsAsync = ref.watch(wishlistProductsProvider);
+    final favoritesCount = ref.watch(wishlistCountProvider);
 
     return Scaffold(
       backgroundColor: context.scaffoldFill,
@@ -39,6 +40,18 @@ class _WishlistScreenState extends ConsumerState<WishlistScreen> {
           CategoriesAppBar(
             title: 'home.nav_favorites'.tr(),
             showBackButton: false,
+            trailing: favoritesCount > 0
+                ? Text(
+                    'cart.item_count'.tr(
+                      namedArgs: {'count': '$favoritesCount'},
+                    ),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: palette.subtitle,
+                    ),
+                  )
+                : null,
           ),
           Expanded(
             child: productsAsync.when(

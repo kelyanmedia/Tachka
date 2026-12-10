@@ -12,6 +12,7 @@ import '../../../../app/theme/app_palette.dart';
 import '../../../../core/widgets/native_glass.dart';
 import '../../../auth/presentation/providers/auth_session_provider.dart';
 import '../../../cart/presentation/providers/cart_provider.dart';
+import '../../../wishlist/presentation/providers/wishlist_provider.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
 import 'glass_tab_bar.dart';
 
@@ -98,6 +99,8 @@ class MainBottomNav extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isAuthenticated = ref.watch(authSessionProvider).isAuthenticated;
     final cartCount = ref.watch(cartItemCountProvider);
+    // Favorites show their count on the tab, like the cart.
+    final wishlistCount = ref.watch(wishlistCountProvider);
     final avatarUrl = isAuthenticated
         ? ref.watch(userProfileProvider).avatarPath?.trim()
         : null;
@@ -110,9 +113,15 @@ class MainBottomNav extends ConsumerWidget {
         ? AppPalette.gradient600Start
         : AppColors.brand100;
     final unselectedColor = isDark ? AppColors.white : AppColors.grey900;
-    final cartBadge = cartCount > 0
-        ? (cartCount > 99 ? '99+' : '$cartCount')
-        : '';
+    String badgeText(int count) =>
+        count > 0 ? (count > 99 ? '99+' : '$count') : '';
+    final cartBadge = badgeText(cartCount);
+    final wishlistBadge = badgeText(wishlistCount);
+    String badgeFor(String route) => switch (route) {
+          RouteNames.cart => cartBadge,
+          RouteNames.wishlist => wishlistBadge,
+          _ => '',
+        };
     final profileTitle =
         (isAuthenticated ? 'home.nav_profile' : 'home.nav_login').tr();
 
@@ -144,7 +153,7 @@ class MainBottomNav extends ConsumerWidget {
                 NativeTabItem(
                   iconAsset: item.iconPath,
                   title: item.labelKey.tr(),
-                  badge: item.route == RouteNames.cart ? cartBadge : '',
+                  badge: badgeFor(item.route),
                 ),
               NativeTabItem(
                 iconAsset: ResIcons.profile,
@@ -182,7 +191,7 @@ class MainBottomNav extends ConsumerWidget {
                 GlassTabItem(
                   iconAsset: item.iconPath,
                   title: item.labelKey.tr(),
-                  badge: item.route == RouteNames.cart ? cartBadge : '',
+                  badge: badgeFor(item.route),
                 ),
               GlassTabItem(
                 iconAsset: ResIcons.profile,
