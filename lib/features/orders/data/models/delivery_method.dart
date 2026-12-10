@@ -13,6 +13,8 @@ class DeliveryMethod {
     this.etaLabel = '',
     this.etaNote = '',
     this.logoUrl = '',
+    this.btsDeliveryTypes = const [],
+    this.requiresBranch = false,
   });
 
   final String id;
@@ -28,6 +30,12 @@ class DeliveryMethod {
   final String etaLabel;
   final String etaNote;
   final String logoUrl;
+
+  /// BTS: `courier` / `branch` options the backend allows.
+  final List<String> btsDeliveryTypes;
+  final bool requiresBranch;
+
+  bool get isBts => id == 'bts' || btsDeliveryTypes.isNotEmpty;
 
   bool get hasEta =>
       etaLabel.trim().isNotEmpty || minEtaDays != null || maxEtaDays != null;
@@ -75,6 +83,14 @@ class DeliveryMethod {
         'image_url',
         'image',
       ]),
+      btsDeliveryTypes: json['bts_delivery_types'] is List
+          ? [
+              for (final type in json['bts_delivery_types'] as List)
+                if (type.toString().trim().isNotEmpty)
+                  type.toString().trim().toLowerCase(),
+            ]
+          : const [],
+      requiresBranch: json['requires_branch'] == true,
     );
   }
 

@@ -533,12 +533,14 @@ class _ProductDetailSheetState extends ConsumerState<ProductDetailSheet> {
                           ),
                           const SizedBox(height: _blockSpacing),
                           _buildTabContent(product),
-                          const SizedBox(height: _blockSpacing),
-                          ProductVideoReview(
-                            videoUrl: product.videoReviewUrl,
-                            thumbnailPath: product.videoReviewThumbnail,
-                            useHorizontalMargin: false,
-                          ),
+                          if (product.hasVideoReview) ...[
+                            const SizedBox(height: _blockSpacing),
+                            ProductVideoReview(
+                              videoUrl: product.videoReviewUrl,
+                              thumbnailPath: product.videoReviewThumbnail,
+                              useHorizontalMargin: false,
+                            ),
+                          ],
                         ],
                       ),
                     ),

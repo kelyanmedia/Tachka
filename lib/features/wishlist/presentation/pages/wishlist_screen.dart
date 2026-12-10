@@ -79,24 +79,40 @@ class _WishlistScreenState extends ConsumerState<WishlistScreen> {
                   );
                 }
 
-                return GridView.builder(
-                  addAutomaticKeepAlives: false,
+                // Same as the cart: the saved products, then «Рекомендации»
+                // (without the ones already in favorites).
+                return CustomScrollView(
                   cacheExtent: 280,
                   physics: const ClampingScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(
-                    WishlistScreen.horizontalPadding,
-                    0,
-                    WishlistScreen.horizontalPadding,
-                    MainBottomNav.overlayExtent(context),
-                  ),
-                  gridDelegate: ProductGridLayout.delegate(context),
-                  itemCount: products.length,
-                  itemBuilder: (context, index) {
-                    return HomeProductCard(
-                      product: products[index],
-                      expanded: true,
-                    );
-                  },
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: WishlistScreen.horizontalPadding,
+                      ),
+                      sliver: SliverGrid(
+                        gridDelegate: ProductGridLayout.delegate(context),
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) => HomeProductCard(
+                            product: products[index],
+                            expanded: true,
+                          ),
+                          childCount: products.length,
+                          addAutomaticKeepAlives: false,
+                        ),
+                      ),
+                    ),
+                    RecommendedProductsSliver(
+                      excludeIds: {
+                        for (final product in products) product.id,
+                      },
+                      topPadding: 32,
+                    ),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: MainBottomNav.overlayExtent(context) + 16,
+                      ),
+                    ),
+                  ],
                 );
               },
             ),

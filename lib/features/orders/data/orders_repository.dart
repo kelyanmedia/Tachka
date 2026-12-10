@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/network/api_exception.dart';
+import 'models/bts_models.dart';
 import 'models/cancel_order_request.dart';
 import 'models/create_order_request.dart';
 import 'models/create_order_result.dart';
@@ -39,6 +40,41 @@ class OrdersRepository {
         deliveryMethodCode: deliveryMethodCode,
         promocode: promocode,
       );
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<List<BtsDirectoryItem>> fetchBtsDirectory({
+    String? regionCode,
+    String? cityCode,
+    String language = 'ru',
+  }) async {
+    try {
+      return await _api.fetchBtsDirectory(
+        regionCode: regionCode,
+        cityCode: cityCode,
+        language: language,
+      );
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<List<AddressSuggestion>> fetchAddressSuggestions(String query) async {
+    try {
+      return await _api.fetchAddressSuggestions(query);
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<ResolvedAddress> resolveAddress(
+    String placeId, {
+    bool forBts = false,
+  }) async {
+    try {
+      return await _api.resolveAddress(placeId, forBts: forBts);
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }

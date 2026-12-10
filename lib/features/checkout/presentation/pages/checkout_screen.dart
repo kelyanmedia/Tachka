@@ -55,6 +55,8 @@ import '../widgets/checkout_legal_notice.dart';
 import '../widgets/checkout_section_card.dart';
 import '../pages/map_picker_screen.dart';
 import '../widgets/checkout_address_sheet.dart';
+import '../widgets/checkout_bts_section.dart';
+import '../../../orders/data/models/bts_models.dart';
 import '../../../profile/presentation/models/delivery_address.dart';
 import '../../../profile/presentation/providers/delivery_addresses_provider.dart';
 import '../../../../app/theme/app_bottom_sheet_theme.dart';
@@ -114,6 +116,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
 
   DeliveryMethod? _selectedDeliveryMethod;
   bool? _pickupMode;
+  BtsSelection _bts = const BtsSelection();
   final List<CheckoutRecipient> _extraRecipients = [];
   String? _selectedRecipientId;
   String? _selectedAddressId;
@@ -149,9 +152,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     return method.fee;
   }
 
+  /// The method the customer sees as selected. Until they tap one, the UI
+  /// shows the first method as chosen while [_selectedDeliveryMethod] is
+  /// still null — the Yandex quote must not wait for that tap.
+  DeliveryMethod? _currentDeliveryMethod() {
+    final methods = _checkoutDeliveryMethods(
+      ref.read(deliveryMethodsProvider).value ?? const <DeliveryMethod>[],
+    );
+    return _effectiveDeliveryMethod(methods) ?? _selectedDeliveryMethod;
+  }
+
+  /// Promo already applied to the cart. A code that is only typed in the
+  /// field (maybe invalid) must not break the delivery quote.
+  String _appliedPromoCode() {
+    final cart = ref.read(remoteCartProvider).asData?.value;
+    if ((cart?.promoCodeId ?? 0) <= 0) return '';
+    return cart?.promoCode.trim() ?? '';
+  }
+
   void _scheduleDeliveryQuote() {
     _quoteTimer?.cancel();
-    final method = _selectedDeliveryMethod;
+    final method = _currentDeliveryMethod();
     if (method == null || !method.calculatedAtCheckout) {
       if (_quotedDeliveryFee != null ||
           _deliveryQuoteId != null ||
@@ -183,8 +204,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
       return;
     }
 
+    final promocode = _appliedPromoCode();
     final fingerprint =
-        '${method.id}|$address|${point.latitude}|${point.longitude}|${_promoController.text.trim()}';
+        '${method.id}|$address|${point.latitude}|${point.longitude}|$promocode';
     if (fingerprint == _quoteFingerprint && _quotedDeliveryFee != null) return;
 
     setState(() {
@@ -195,13 +217,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     // keystroke): the endpoint allows 20 requests a minute.
     _quoteTimer = Timer(const Duration(milliseconds: 350), () async {
       try {
-        if (_selectedDeliveryMethod?.id != method.id) return;
+        if (_currentDeliveryMethod()?.id != method.id) return;
         final quote = await ref.read(ordersRepositoryProvider).fetchDeliveryQuote(
               address: address,
               latitude: point.latitude,
               longitude: point.longitude,
               deliveryMethodCode: method.id,
-              promocode: _promoController.text.trim(),
+              promocode: promocode,
             );
         if (!mounted) return;
         setState(() {
@@ -895,11 +917,37 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
   CreateOrderRequest _buildOrderRequest(List<DeliveryMethod> methods) {
     final selectedMethod = _effectiveDeliveryMethod(methods);
     final isPickup = selectedMethod?.isPickup == true;
+    final isBts = !isPickup && selectedMethod?.isBts == true;
+    final bts = _bts;
+    final btsCourier = isBts && bts.type == BtsDeliveryType.courier;
+    final btsAddress = bts.address;
+    final btsBranch = bts.branch;
     final deliveryAddress = isPickup
         ? (_pickupAddress ?? '')
-        : _addressController.text.trim();
+        : isBts
+            ? (btsCourier
+                ? (btsAddress?.address ?? '')
+                : [btsBranch?.name ?? '', btsBranch?.address ?? '']
+                    .where((part) => part.trim().isNotEmpty)
+                    .join(', '))
+            : _addressController.text.trim();
 
-    final point = isPickup ? _pickupPoint : _deliveryPoint;
+    final GeoPoint? point;
+    if (isPickup) {
+      point = _pickupPoint;
+    } else if (isBts) {
+      // BTS: the server stores the address it got from the provider.
+      point = btsCourier &&
+              btsAddress?.latitude != null &&
+              btsAddress?.longitude != null
+          ? GeoPoint(
+              latitude: btsAddress!.latitude!,
+              longitude: btsAddress.longitude!,
+            )
+          : null;
+    } else {
+      point = _deliveryPoint;
+    }
     final cart = ref.read(remoteCartProvider).asData?.value;
     final typedPromo = _promoController.text.trim();
     final promocode = typedPromo.isNotEmpty
@@ -931,6 +979,105 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
       longitude: point?.longitude,
       deliveryQuoteId:
           selectedMethod?.calculatedAtCheckout == true ? _deliveryQuoteId : null,
+      btsDeliveryType: isBts ? bts.type.apiValue : null,
+      btsRegionCode: isBts ? bts.region?.code : null,
+      btsCityCode: isBts ? bts.city?.code : null,
+      btsBranchCode: isBts && !btsCourier ? btsBranch?.code : null,
+      deliveryAddressToken:
+          btsCourier ? btsAddress?.deliveryAddressToken : null,
+    );
+  }
+
+  List<BtsDeliveryType> _btsTypes(DeliveryMethod method) {
+    final types = [
+      for (final type in BtsDeliveryType.values)
+        if (method.btsDeliveryTypes.isEmpty ||
+            method.btsDeliveryTypes.contains(type.apiValue))
+          type,
+    ];
+    return types.isEmpty ? BtsDeliveryType.values : types;
+  }
+
+  String? _validateBts(DeliveryMethod method) {
+    final types = _btsTypes(method);
+    if (!types.contains(_bts.type)) {
+      setState(() => _bts = _bts.copyWith(type: types.first));
+    }
+    final bts = _bts;
+    if (bts.type == BtsDeliveryType.courier) {
+      final address = bts.address;
+      if (address == null) return 'checkout.error_bts_address'.tr();
+      if (!address.isTokenFresh) {
+        // The server keeps the address token for 10 minutes only.
+        setState(() => _bts = _bts.copyWith(clearAddress: true));
+        return 'checkout.error_bts_address_expired'.tr();
+      }
+    }
+    if (bts.region == null) return 'checkout.error_bts_region'.tr();
+    if (bts.city == null) return 'checkout.error_bts_city'.tr();
+    if (bts.type == BtsDeliveryType.branch && bts.branch == null) {
+      return 'checkout.error_bts_branch'.tr();
+    }
+    return null;
+  }
+
+  /// Under the address for Yandex — the same hint / action as the website:
+  /// pin the address on the map, then «Рассчитать доставку Яндекс».
+  Widget _buildQuoteHint(BuildContext context) {
+    final palette = context.palette;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? AppPalette.gradient600Start : AppColors.brand100;
+    final address = (_deliveryAddress ?? _addressController.text).trim();
+    final hasPoint = _deliveryPoint != null && address.isNotEmpty;
+
+    if (_quotingDelivery || (hasPoint && _quotedDeliveryFee != null)) {
+      return const SizedBox.shrink();
+    }
+
+    final String? hint;
+    final String action;
+    final VoidCallback onTap;
+    if (!hasPoint) {
+      hint = 'checkout.yandex_pin_hint'.tr();
+      action = 'checkout.pick_on_map'.tr();
+      onTap = () => _openMapPicker(isPickup: false);
+    } else {
+      hint = _quoteFailed ? 'checkout.delivery_quote_failed_hint'.tr() : null;
+      action = 'checkout.calculate_yandex'.tr();
+      onTap = () {
+        _quoteFingerprint = '';
+        _scheduleDeliveryQuote();
+      };
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hint != null)
+            Text(
+              hint,
+              style: TextStyle(fontSize: 13, height: 1.3, color: palette.subtitle),
+            ),
+          TapArea(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                action,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: accent,
+                  decoration: TextDecoration.underline,
+                  decorationColor: accent,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -948,6 +1095,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     }
     if (request.deliveryMethodCode.trim().isEmpty) {
       return 'checkout.error_delivery_method'.tr();
+    }
+    final method = _currentDeliveryMethod();
+    if (!isPickup && method != null && method.isBts) {
+      return _validateBts(method);
     }
     if (isPickup) {
       if (_selectedStoreId == null &&
@@ -1253,6 +1404,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     );
     final selectedPaymentMethod = _effectivePaymentMethod(paymentMethods);
 
+    // Methods arrive after the saved address was applied: quote then.
+    ref.listen(deliveryMethodsProvider, (previous, next) {
+      if (previous?.hasValue != true && next.hasValue) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _scheduleDeliveryQuote();
+        });
+      }
+    });
+
     ref.listen(orderStoresProvider, (previous, next) {
       next.whenData((stores) {
         if (stores.isEmpty || !mounted) return;
@@ -1473,21 +1633,36 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
                                       _openMapPicker(isPickup: true),
                                 )
                               else ...[
-                                Builder(
-                                  builder: (context) {
-                                    final addresses = ref
-                                            .watch(deliveryAddressesProvider)
-                                            .asData
-                                            ?.value ??
-                                        const <DeliveryAddress>[];
-                                    _syncSavedAddress(addresses);
-                                    return CheckoutAddressCard(
-                                      address: _selectedSavedAddress(addresses),
-                                      padding: EdgeInsets.zero,
-                                      onTap: _openAddresses,
-                                    );
-                                  },
-                                ),
+                                if (selectedDeliveryMethod?.isBts == true)
+                                  CheckoutBtsSection(
+                                    selection: _bts,
+                                    allowedTypes: _btsTypes(
+                                      selectedDeliveryMethod!,
+                                    ),
+                                    onChanged: (value) =>
+                                        setState(() => _bts = value),
+                                  )
+                                else
+                                  Builder(
+                                    builder: (context) {
+                                      final addresses = ref
+                                              .watch(deliveryAddressesProvider)
+                                              .asData
+                                              ?.value ??
+                                          const <DeliveryAddress>[];
+                                      _syncSavedAddress(addresses);
+                                      return CheckoutAddressCard(
+                                        address:
+                                            _selectedSavedAddress(addresses),
+                                        padding: EdgeInsets.zero,
+                                        onTap: _openAddresses,
+                                      );
+                                    },
+                                  ),
+                                if (selectedDeliveryMethod
+                                        ?.calculatedAtCheckout ==
+                                    true)
+                                  _buildQuoteHint(context),
                                 const SizedBox(height: 16),
                                 CheckoutInputField(
                                   label: 'checkout.comment'.tr(),

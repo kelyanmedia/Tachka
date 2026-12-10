@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import '../../../../core/images/network_image_cache.dart';
+import '../../../../core/utils/youtube.dart';
 import '../../../../core/widgets/app_toast.dart';
 import '../../../../app/theme/app_palette.dart';
 import '../../../../app/theme/theme_mode_notifier.dart';
+import 'youtube_player_page.dart';
 
 class ProductVideoReview extends StatefulWidget {
   const ProductVideoReview({
@@ -108,6 +110,11 @@ class _ProductVideoReviewState extends State<ProductVideoReview> {
         return;
       }
       if (!mounted) return;
+      final youTubeId = YouTube.videoId(url);
+      if (youTubeId != null) {
+        await YouTubePlayerPage.open(context, youTubeId);
+        return;
+      }
       _openPlayer(url);
     } finally {
       if (mounted) setState(() => _isBusy = false);
@@ -118,6 +125,8 @@ class _ProductVideoReviewState extends State<ProductVideoReview> {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final hasVideo = widget.videoUrl.trim().isNotEmpty;
+    // No review → no heading and no "unavailable" text at all.
+    if (!hasVideo) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -136,18 +145,6 @@ class _ProductVideoReviewState extends State<ProductVideoReview> {
           ),
           const SizedBox(height: 12),
         ],
-        if (!hasVideo)
-          Text(
-            'product.video_review_unavailable'.tr(),
-            textHeightBehavior: ProductVideoReview._textHeightBehavior,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w400,
-              height: 1.4,
-              color: palette.subtitle,
-            ),
-          )
-        else
         Padding(
           padding: EdgeInsets.symmetric(
             horizontal: widget.useHorizontalMargin

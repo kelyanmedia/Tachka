@@ -1,3 +1,4 @@
+import '../../../../core/utils/youtube.dart';
 import '../../../../core/localization/localized_text.dart';
 
 class HomePromoItem {
@@ -176,6 +177,8 @@ class HomeProductItem {
   String get videoReviewThumbnail {
     final thumb = videoThumbnailPath?.trim() ?? '';
     if (thumb.isNotEmpty) return thumb;
+    final youTubeId = YouTube.videoId(videoReviewUrl);
+    if (youTubeId != null) return YouTube.thumbnailUrl(youTubeId);
     if (imagePaths.isNotEmpty) return imagePaths.first;
     return '';
   }

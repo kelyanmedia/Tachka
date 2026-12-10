@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import 'models/bts_models.dart';
 import 'models/cancel_order_request.dart';
 import 'models/create_order_request.dart';
 import 'models/create_order_result.dart';
@@ -14,6 +15,9 @@ abstract final class OrdersEndpoints {
   static const deliveryMethods = '/v1/orders/delivery-methods';
   static const deliveryQuote = '/v1/orders/delivery-quote';
   static const stores = '/v1/orders/stores';
+  static const btsDirectory = '/v1/delivery/bts/directory';
+  static const addressSuggestions = '/v1/addresses/suggestions';
+  static const addressResolve = '/v1/addresses/resolve';
 
   static String cancel(int orderId) => '$orders/$orderId/cancel';
 
@@ -56,6 +60,47 @@ class OrdersApi {
     );
 
     return DeliveryQuote.fromJson(response.data ?? {});
+  }
+
+  /// Regions; with [regionCode] — its cities/districts; with both codes —
+  /// the BTS branches of that district.
+  Future<List<BtsDirectoryItem>> fetchBtsDirectory({
+    String? regionCode,
+    String? cityCode,
+    String language = 'ru',
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      OrdersEndpoints.btsDirectory,
+      queryParameters: {
+        if (regionCode != null && regionCode.isNotEmpty)
+          'region_code': regionCode,
+        if (cityCode != null && cityCode.isNotEmpty) 'city_code': cityCode,
+        'language': language == 'uz' ? 'uz' : 'ru',
+      },
+    );
+    return BtsDirectoryItem.listFromResponse(response.data ?? {});
+  }
+
+  Future<List<AddressSuggestion>> fetchAddressSuggestions(String query) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      OrdersEndpoints.addressSuggestions,
+      queryParameters: {'query': query},
+    );
+    return AddressSuggestion.listFromResponse(response.data ?? {});
+  }
+
+  Future<ResolvedAddress> resolveAddress(
+    String placeId, {
+    bool forBts = false,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      OrdersEndpoints.addressResolve,
+      queryParameters: {
+        'place_id': placeId,
+        if (forBts) 'for_bts': 1,
+      },
+    );
+    return ResolvedAddress.fromResponse(response.data ?? {});
   }
 
   Future<List<PickupStore>> fetchStores() async {
