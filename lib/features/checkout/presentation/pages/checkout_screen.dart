@@ -155,11 +155,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     if (method == null || !method.calculatedAtCheckout) {
       if (_quotedDeliveryFee != null ||
           _deliveryQuoteId != null ||
-          _quotingDelivery) {
+          _quotingDelivery ||
+          _quoteFailed) {
         setState(() {
           _quotedDeliveryFee = null;
           _deliveryQuoteId = null;
           _quotingDelivery = false;
+          _quoteFailed = false;
           _quoteFingerprint = '';
         });
       }
@@ -169,11 +171,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     final address = (_deliveryAddress ?? _addressController.text).trim();
     final point = _deliveryPoint;
     if (address.isEmpty || point == null) {
-      if (_quotedDeliveryFee != null || _quotingDelivery) {
+      if (_quotedDeliveryFee != null || _quotingDelivery || _quoteFailed) {
         setState(() {
           _quotedDeliveryFee = null;
           _deliveryQuoteId = null;
           _quotingDelivery = false;
+          _quoteFailed = false;
           _quoteFingerprint = '';
         });
       }
@@ -184,7 +187,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
         '${method.id}|$address|${point.latitude}|${point.longitude}|${_promoController.text.trim()}';
     if (fingerprint == _quoteFingerprint && _quotedDeliveryFee != null) return;
 
-    setState(() => _quotingDelivery = true);
+    setState(() {
+      _quotingDelivery = true;
+      _quoteFailed = false;
+    });
+    // Quoted only after an address / method / promo change (never per
+    // keystroke): the endpoint allows 20 requests a minute.
     _quoteTimer = Timer(const Duration(milliseconds: 350), () async {
       try {
         if (_selectedDeliveryMethod?.id != method.id) return;
@@ -201,10 +209,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
           _quotedDeliveryFee = quote.fee;
           _deliveryQuoteId = quote.quoteId;
           _quotingDelivery = false;
+          _quoteFailed = false;
         });
       } catch (_) {
         if (!mounted) return;
-        setState(() => _quotingDelivery = false);
+        setState(() {
+          _quotedDeliveryFee = null;
+          _deliveryQuoteId = null;
+          _quotingDelivery = false;
+          _quoteFailed = true;
+        });
       }
     });
   }
@@ -219,12 +233,34 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     if (method?.calculatedAtCheckout == true &&
         (_quotingDelivery || _quotedDeliveryFee == null)) {
       final address = (_deliveryAddress ?? _addressController.text).trim();
-      return address.isEmpty || _deliveryPoint == null
-          ? 'checkout.delivery_by_address'.tr()
-          : 'checkout.delivery_calculating'.tr();
+      if (address.isEmpty || _deliveryPoint == null) {
+        return 'checkout.delivery_by_address'.tr();
+      }
+      if (_quoteFailed && !_quotingDelivery) {
+        return 'checkout.delivery_quote_failed'.tr();
+      }
+      return 'checkout.delivery_calculating'.tr();
     }
     if (fee <= 0) return 'checkout.free'.tr();
     return '${CartItemCard.formatPrice(fee)} $currency';
+  }
+
+  /// Price shown under each delivery option. Fixed tariffs come straight from
+  /// `fee`; Yandex is quoted for the chosen address (only for the selected
+  /// option — a quote is tied to one method).
+  String _optionPriceLabel(
+    DeliveryMethod method, {
+    required bool isSelected,
+    required String currency,
+  }) {
+    if (method.calculatedAtCheckout) {
+      if (isSelected) {
+        return _deliveryPriceLabel(method, _quotedDeliveryFee ?? 0, currency);
+      }
+      return 'checkout.delivery_by_address'.tr();
+    }
+    if (method.fee <= 0) return 'checkout.free'.tr();
+    return '${CartItemCard.formatPrice(method.fee)} $currency';
   }
   int? _selectedStoreId;
   GeoPoint _pickupPoint = SelectedMapLocation.defaultPickupPoint;
@@ -235,6 +271,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
   int? _quotedDeliveryFee;
   String? _deliveryQuoteId;
   bool _quotingDelivery = false;
+  /// Last Yandex quote failed (503 delivery_quote_unavailable, network…).
+  bool _quoteFailed = false;
   Timer? _quoteTimer;
   String _quoteFingerprint = '';
   bool _isApplyingPromo = false;
@@ -1093,8 +1131,31 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
       );
     } on ApiException catch (error) {
       if (!mounted) return;
+      final code = (error.errorCode ?? '').trim().toLowerCase();
+      if (code == 'delivery_quote_required' ||
+          (error.statusCode == 409 &&
+              selectedMethod?.calculatedAtCheckout == true)) {
+        // The Yandex quote expired (5 min) or the cart changed: get a fresh
+        // price and let the customer confirm it before ordering again.
+        setState(() {
+          _quoteFingerprint = '';
+          _deliveryQuoteId = null;
+          _quotedDeliveryFee = null;
+        });
+        _scheduleDeliveryQuote();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('checkout.delivery_quote_expired'.tr())),
+        );
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
+        SnackBar(
+          content: Text(
+            code == 'delivery_quote_unavailable'
+                ? 'checkout.delivery_quote_unavailable'.tr()
+                : error.message,
+          ),
+        ),
       );
     } catch (_) {
       if (!mounted) return;
@@ -1183,7 +1244,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     final payableTotal = isStatusCheckout ? statusCheckout.amount : total;
     final deliveryDateLabel = selectedDeliveryMethod == null
         ? null
-        : deliveryEtaDateLabel(
+        : deliveryEtaLabel(
             selectedDeliveryMethod,
             languageCode: context.locale.languageCode,
           );
@@ -1372,6 +1433,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
                                           const SizedBox(width: 24),
                                         _CheckoutDeliveryOption(
                                           method: shown[index],
+                                          priceLabel: _optionPriceLabel(
+                                            shown[index],
+                                            isSelected:
+                                                selectedDeliveryMethod?.id ==
+                                                    shown[index].id,
+                                            currency: currency,
+                                          ),
+                                          etaLabel: deliveryEtaLabel(
+                                            shown[index],
+                                            languageCode:
+                                                context.locale.languageCode,
+                                          ),
                                           isSelected:
                                               selectedDeliveryMethod?.id ==
                                                   shown[index].id,
@@ -1783,7 +1856,7 @@ class _CheckoutRadio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final idle = isDark ? AppColors.grey700 : AppColors.grey400;
+    final idle = isDark ? AppColors.grey500 : AppColors.grey400;
 
     return Container(
       width: size,
@@ -1832,7 +1905,9 @@ class _FulfillmentModeTab extends StatelessWidget {
         ? AppPalette.primaryButtonTextColor
         : AppColors.white;
     final idleTitle = isDark ? context.palette.subtitle : AppColors.grey600;
-    final idlePrice = isFree ? AppColors.success200 : AppColors.grey500;
+    final idlePrice = isFree
+        ? AppColors.success200
+        : (isDark ? AppColors.grey400 : AppColors.grey500);
 
     return TapArea(
       onTap: onTap,
@@ -1892,11 +1967,15 @@ class _FulfillmentModeTab extends StatelessWidget {
 class _CheckoutDeliveryOption extends StatelessWidget {
   const _CheckoutDeliveryOption({
     required this.method,
+    required this.priceLabel,
+    required this.etaLabel,
     required this.isSelected,
     required this.onTap,
   });
 
   final DeliveryMethod method;
+  final String priceLabel;
+  final String? etaLabel;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -1908,12 +1987,15 @@ class _CheckoutDeliveryOption extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final selectedAccent = isDark ? AppPalette.gradient600Start : _accentColor;
     final label = method.label.trim().isEmpty ? method.id : method.label;
+    final eta = etaLabel?.trim() ?? '';
+    final details = [priceLabel.trim(), eta].where((part) => part.isNotEmpty);
 
     return TapArea(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _CheckoutRadio(
             isSelected: isSelected,
@@ -1921,14 +2003,32 @@ class _CheckoutDeliveryOption extends StatelessWidget {
             isDark: isDark,
           ),
           const SizedBox(width: _innerGap),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w400,
-              height: 1.2,
-              color: isDark ? AppColors.white : context.palette.title,
-            ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  height: 1.2,
+                  color: isDark ? AppColors.white : context.palette.title,
+                ),
+              ),
+              if (details.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  details.join(' · '),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    height: 1.2,
+                    color: context.palette.subtitle,
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),

@@ -49,7 +49,8 @@ class AppPrimaryButton extends StatelessWidget {
         ? (useGradient
             ? (foregroundColor ?? Colors.black)
             : (foregroundColor ?? Colors.white))
-        : (foregroundColor ?? AppColors.grey500);
+        // Dark disabled sits on Grey 800 — Grey 500 text vanished there.
+        : (foregroundColor ?? (isDark ? AppColors.grey400 : AppColors.grey500));
 
     return SizedBox(
       height: height,

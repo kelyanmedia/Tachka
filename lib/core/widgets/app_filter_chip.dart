@@ -37,6 +37,11 @@ class AppFilterChip extends StatelessWidget {
   static const unselectedBorderLight = AppColors.grey200;
   static const unselectedTextLight = AppColors.grey600;
 
+  /// Dark idle tab: light label + mid-grey outline so it reads as a button
+  /// on the Grey 800 card instead of fading into it.
+  static const unselectedBorderDark = AppColors.grey500;
+  static const unselectedTextDark = AppColors.grey200;
+
   static const selectedBackgroundLight = AppColors.brand100;
   static const selectedTextLight = AppColors.white;
   static const selectedTextDark = AppPalette.primaryButtonTextColor;
@@ -48,7 +53,6 @@ class AppFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (isSelected) {
@@ -97,7 +101,10 @@ class AppFilterChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: unselectedBackgroundLight,
           borderRadius: BorderRadius.circular(borderRadius),
-          border: Border.all(color: unselectedBorderLight, width: borderWidth),
+          border: Border.all(
+            color: isDark ? unselectedBorderDark : unselectedBorderLight,
+            width: borderWidth,
+          ),
         ),
         child: Text(
           label,
@@ -107,7 +114,7 @@ class AppFilterChip extends StatelessWidget {
           textAlign: expand ? TextAlign.center : TextAlign.start,
           textHeightBehavior: _textHeightBehavior,
           style: AppTextStyles.body2.copyWith(
-            color: isDark ? palette.subtitle : unselectedTextLight,
+            color: isDark ? unselectedTextDark : unselectedTextLight,
           ),
         ),
       ),

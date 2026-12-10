@@ -3,13 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/create_order_request.dart';
 import '../../data/models/create_order_result.dart';
 import '../../data/models/payment_resource.dart';
+import '../../../products/presentation/providers/product_detail_provider.dart';
 import 'delivery_methods_provider.dart';
 
 Future<CreateOrderResult> submitOrder(
   WidgetRef ref,
   CreateOrderRequest request,
-) {
-  return ref.read(ordersRepositoryProvider).createOrder(request);
+) async {
+  final result = await ref.read(ordersRepositoryProvider).createOrder(request);
+  // The server took the ordered items off stock — show the new counts.
+  if (ref.context.mounted) invalidateProductStock(ref);
+  return result;
 }
 
 Future<AppPayment> initializeOrderPayment(

@@ -107,7 +107,7 @@ abstract final class AppBottomSheetTheme {
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(
-        color: AppColors.grey200,
+        color: isDark(context) ? AppColors.grey500 : AppColors.grey200,
         width: 1,
       ),
     );
@@ -123,7 +123,7 @@ abstract final class AppBottomSheetTheme {
           : Colors.white;
     }
 
-    return isDark(context) ? context.palette.subtitle : AppColors.grey600;
+    return isDark(context) ? AppColors.grey200 : AppColors.grey600;
   }
 
   static Color reviewCardBorderColor(BuildContext context) {

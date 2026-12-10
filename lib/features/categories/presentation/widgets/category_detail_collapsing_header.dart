@@ -407,7 +407,11 @@ class _FlatFilterChip extends StatelessWidget {
           style: AppTextStyles.body2.copyWith(
             height: 1,
             fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
-            color: isSelected ? palette.title : AppColors.grey600,
+            color: isSelected
+                ? palette.title
+                : (Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.grey200
+                    : AppColors.grey600),
           ),
         ),
       ),

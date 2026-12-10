@@ -1,17 +1,14 @@
-import 'package:easy_localization/easy_localization.dart';
-
 import '../../data/models/delivery_method.dart';
 
-String? deliveryEtaDateLabel(
+/// Delivery time as the backend configures it: «1–2 дня», «2–5 дней».
+///
+/// Taken only from `min_eta_days` / `max_eta_days` of
+/// `GET /orders/delivery-methods` — no carrier is hard-coded here, and no
+/// calendar dates are made up (they looked like a promised fixed date).
+String? deliveryEtaLabel(
   DeliveryMethod method, {
   required String languageCode,
-  DateTime? now,
 }) {
-  final id = method.id.trim().toLowerCase();
-  if (id.contains('detail')) {
-    return 'checkout.delivery_same_day'.tr();
-  }
-
   final explicit = method.etaLabel.trim();
   if (explicit.isNotEmpty) return explicit;
 
@@ -19,57 +16,56 @@ String? deliveryEtaDateLabel(
   final maxDays = method.maxEtaDays;
   if (minDays == null && maxDays == null) return null;
 
-  final startDays = (minDays ?? maxDays ?? 0).clamp(0, 365);
-  final endDays = (maxDays ?? minDays ?? 0).clamp(0, 365);
-  final fromOffset = startDays <= endDays ? startDays : endDays;
-  final toOffset = startDays <= endDays ? endDays : startDays;
+  final a = (minDays ?? maxDays!).clamp(0, 365);
+  final b = (maxDays ?? minDays!).clamp(0, 365);
+  return formatEtaDays(
+    a <= b ? a : b,
+    a <= b ? b : a,
+    languageCode: languageCode,
+  );
+}
 
-  final today = now ?? DateTime.now();
-  final from = DateTime(today.year, today.month, today.day)
-      .add(Duration(days: fromOffset));
-  final to = DateTime(today.year, today.month, today.day)
-      .add(Duration(days: toOffset));
-
-  final locale = switch (languageCode) {
+String formatEtaDays(int min, int max, {required String languageCode}) {
+  final lang = switch (languageCode) {
     'ru' => 'ru',
     'uz' => 'uz',
     _ => 'en',
   };
 
-  if (from == to) {
-    return DateFormat('d MMM', locale).format(from);
+  if (max <= 0) {
+    return switch (lang) {
+      'ru' => 'Сегодня',
+      'uz' => 'Bugun',
+      _ => 'Today',
+    };
   }
 
-  if (from.year == to.year && from.month == to.month) {
-    if (languageCode == 'en') {
-      return '${DateFormat('MMM d', locale).format(from)}–${to.day}';
-    }
-    return '${from.day}–${to.day} ${DateFormat('MMM', locale).format(to)}';
+  if (min <= 0) {
+    return switch (lang) {
+      'ru' => 'до $max ${_ruDaysGenitive(max)}',
+      'uz' => '$max kungacha',
+      _ => 'up to $max ${max == 1 ? 'day' : 'days'}',
+    };
   }
 
-  return '${DateFormat('d MMM', locale).format(from)} – ${DateFormat('d MMM', locale).format(to)}';
+  final range = min == max ? '$max' : '$min–$max';
+  return switch (lang) {
+    'ru' => '$range ${_ruDays(max)}',
+    'uz' => '$range kun',
+    _ => '$range ${max == 1 ? 'day' : 'days'}',
+  };
 }
 
-String? deliveryEtaNote(DeliveryMethod method) {
-  final note = method.etaNote.trim();
-  if (note.isNotEmpty) return note;
+/// 1 день, 2 дня, 5 дней, 21 день.
+String _ruDays(int n) {
+  final mod10 = n % 10;
+  final mod100 = n % 100;
+  if (mod10 == 1 && mod100 != 11) return 'день';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'дня';
+  return 'дней';
+}
 
-  final minDays = method.minEtaDays;
-  final maxDays = method.maxEtaDays;
-  if (minDays == null && maxDays == null) return null;
-
-  final start = minDays ?? maxDays ?? 0;
-  final end = maxDays ?? minDays ?? 0;
-  if (start == end) {
-    return 'checkout.delivery_in_days_single'.tr(
-      namedArgs: {'days': '$start'},
-    );
-  }
-
-  return 'checkout.delivery_in_days'.tr(
-    namedArgs: {
-      'min': '${start <= end ? start : end}',
-      'max': '${start <= end ? end : start}',
-    },
-  );
+/// до 1 дня, до 2 дней, до 21 дня.
+String _ruDaysGenitive(int n) {
+  return n % 10 == 1 && n % 100 != 11 ? 'дня' : 'дней';
 }

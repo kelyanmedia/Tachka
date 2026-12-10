@@ -65,9 +65,10 @@ class HomeProductCard extends StatelessWidget {
     List<String> fallbacks = const [],
   }) {
     if (_isNetworkImage(path)) {
-      // Decode the original file. Resizing into the disk cache made the same
-      // thumbnail render as a different crop on some phones, and cover then
-      // clipped the product out of wide marketing photos.
+      // Decode the original file — resizing into the disk cache made the same
+      // thumbnail render as a different crop on some phones.
+      // Cover fills the whole image well. Contain left grey bands above and
+      // below most photos, which looked like the picture was cut off.
       final cacheWidth = NetworkImageCache.pixels(
         context,
         HomeProductCard.imageWidth,
@@ -75,7 +76,7 @@ class HomeProductCard extends StatelessWidget {
       );
       return CachedNetworkImage(
         imageUrl: path,
-        fit: BoxFit.contain,
+        fit: BoxFit.cover,
         alignment: Alignment.center,
         width: double.infinity,
         height: double.infinity,
@@ -96,7 +97,7 @@ class HomeProductCard extends StatelessWidget {
 
     return Image.asset(
       path,
-      fit: BoxFit.contain,
+      fit: BoxFit.cover,
       alignment: Alignment.center,
       width: double.infinity,
       height: double.infinity,

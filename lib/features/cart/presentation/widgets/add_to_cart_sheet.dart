@@ -79,6 +79,12 @@ class _AddToCartSheetState extends ConsumerState<AddToCartSheet> {
   int _quantity = 1;
   bool _isAdding = false;
 
+  @override
+  void initState() {
+    super.initState();
+    refreshCachedProductDetail(ref, widget.product.id);
+  }
+
   String _formatPrice(int value) {
     final text = value.toString();
     final buffer = StringBuffer();

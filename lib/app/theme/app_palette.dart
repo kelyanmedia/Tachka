@@ -92,10 +92,12 @@ class AppPalette extends ThemeExtension<AppPalette> {
     surfaceMuted: AppColors.grey800,
     surfaceElevated: AppColors.grey800,
     title: AppColors.white,
-    /// Figma Body/Body 1 dark fill — Grey “300” `#7F7F7F` (= [AppColors.grey600]).
-    body: AppColors.grey600,
-    subtitle: AppColors.grey600,
-    muted: AppColors.grey600,
+    /// Secondary text. Figma had Grey 600 `#7F7F7F`, but on Grey 800 cards that
+    /// is ~1.9:1 contrast and labels / idle buttons read as dark smudges.
+    /// Grey 400 `#B3B3B3` keeps the hierarchy and stays readable.
+    body: AppColors.grey400,
+    subtitle: AppColors.grey400,
+    muted: AppColors.grey400,
     accent: AppColors.brand100,
     price: AppColors.brand100,
     divider: AppColors.grey900,
@@ -108,7 +110,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     headerIconBackground: AppColors.grey800,
     headerIconColor: AppColors.white,
     fieldHint: AppColors.grey500, // Figma Grey 500 `#999999` — Body 1 hints
-    fieldIcon: AppColors.grey700,
+    fieldIcon: AppColors.grey500,
     categoryCardFill: AppColors.grey800,
     sectionHeaderFill: Colors.transparent,
     categoryCardContent: AppColors.white,
