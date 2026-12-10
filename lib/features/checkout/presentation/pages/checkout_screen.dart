@@ -180,6 +180,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
           _quoteFailed) {
         setState(() {
           _quotedDeliveryFee = null;
+          _quotedDriveMinutes = null;
+          _quotedRouteMeters = null;
           _deliveryQuoteId = null;
           _quotingDelivery = false;
           _quoteFailed = false;
@@ -195,6 +197,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
       if (_quotedDeliveryFee != null || _quotingDelivery || _quoteFailed) {
         setState(() {
           _quotedDeliveryFee = null;
+          _quotedDriveMinutes = null;
+          _quotedRouteMeters = null;
           _deliveryQuoteId = null;
           _quotingDelivery = false;
           _quoteFailed = false;
@@ -229,6 +233,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
         setState(() {
           _quoteFingerprint = fingerprint;
           _quotedDeliveryFee = quote.fee;
+          _quotedDriveMinutes = quote.driveMinutes;
+          _quotedRouteMeters = quote.routeMeters;
           _deliveryQuoteId = quote.quoteId;
           _quotingDelivery = false;
           _quoteFailed = false;
@@ -237,6 +243,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
         if (!mounted) return;
         setState(() {
           _quotedDeliveryFee = null;
+          _quotedDriveMinutes = null;
+          _quotedRouteMeters = null;
           _deliveryQuoteId = null;
           _quotingDelivery = false;
           _quoteFailed = true;
@@ -284,6 +292,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     if (method.fee <= 0) return 'checkout.free'.tr();
     return '${CartItemCard.formatPrice(method.fee)} $currency';
   }
+
+  /// Delivery time for a method. Fixed carriers: the day range from the API.
+  /// Yandex: courier time in hours/minutes for the chosen address (+20 min),
+  /// nothing until an address is pinned — its "1–2 days" was misleading.
+  String? _etaLabelFor(DeliveryMethod method) {
+    final language = context.locale.languageCode;
+    if (!method.calculatedAtCheckout) {
+      return deliveryEtaLabel(method, languageCode: language);
+    }
+    final to = _deliveryPoint;
+    if (to == null) return null;
+    final stores = ref.read(orderStoresProvider).asData?.value ?? const [];
+    final minutes = yandexEtaMinutes(
+      quotedDriveMinutes: _quotedDriveMinutes,
+      routeMeters: _quotedRouteMeters,
+      from: stores.isEmpty ? null : stores.first.point,
+      to: to,
+    );
+    if (minutes == null) return null;
+    return formatEtaMinutes(minutes, languageCode: language);
+  }
   int? _selectedStoreId;
   GeoPoint _pickupPoint = SelectedMapLocation.defaultPickupPoint;
   String? _pickupAddress;
@@ -291,6 +320,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
   String? _deliveryAddress;
   RemotePaymentMethod? _selectedPaymentMethod;
   int? _quotedDeliveryFee;
+  int? _quotedDriveMinutes;
+  int? _quotedRouteMeters;
   String? _deliveryQuoteId;
   bool _quotingDelivery = false;
   /// Last Yandex quote failed (503 delivery_quote_unavailable, network…).
@@ -1292,6 +1323,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
           _quoteFingerprint = '';
           _deliveryQuoteId = null;
           _quotedDeliveryFee = null;
+          _quotedDriveMinutes = null;
+          _quotedRouteMeters = null;
         });
         _scheduleDeliveryQuote();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1395,10 +1428,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     final payableTotal = isStatusCheckout ? statusCheckout.amount : total;
     final deliveryDateLabel = selectedDeliveryMethod == null
         ? null
-        : deliveryEtaLabel(
-            selectedDeliveryMethod,
-            languageCode: context.locale.languageCode,
-          );
+        : _etaLabelFor(selectedDeliveryMethod);
     final paymentMethods = _checkoutPaymentMethods(
       remoteConfig?.paymentMethods ?? const [],
     );
@@ -1600,11 +1630,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
                                                     shown[index].id,
                                             currency: currency,
                                           ),
-                                          etaLabel: deliveryEtaLabel(
-                                            shown[index],
-                                            languageCode:
-                                                context.locale.languageCode,
-                                          ),
+                                          etaLabel:
+                                              _etaLabelFor(shown[index]),
                                           isSelected:
                                               selectedDeliveryMethod?.id ==
                                                   shown[index].id,

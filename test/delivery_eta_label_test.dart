@@ -1,3 +1,4 @@
+import 'package:carpro_uz/core/maps/geo_point.dart';
 import 'package:carpro_uz/features/orders/data/models/delivery_method.dart';
 import 'package:carpro_uz/features/orders/presentation/utils/delivery_eta_label.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +19,9 @@ void main() {
     expect(
         deliveryEtaLabel(_method('bts', 2, 5), languageCode: 'ru'), '2–5 дней');
     expect(deliveryEtaLabel(_method('detail_shop', 3, 7), languageCode: 'ru'),
-        '3–7 дней');
+        'В течение недели');
+    expect(deliveryEtaLabel(_method('detail_shop', 3, 7), languageCode: 'uz'),
+        'Bir hafta ichida');
     expect(deliveryEtaLabel(_method('pickup', 0, 1), languageCode: 'ru'),
         'до 1 дня');
     expect(deliveryEtaLabel(_method('bts', 2, 5), languageCode: 'uz'),
@@ -67,5 +70,23 @@ void main() {
     expect(methods.first.calculatedAtCheckout, isTrue);
     expect(methods.last.fee, 30000);
     expect(deliveryEtaLabel(methods.last, languageCode: 'ru'), '2–5 дней');
+  });
+
+  test('Yandex courier time = drive + 20 min, rounded to 5', () {
+    // Server-provided drive time wins.
+    expect(yandexEtaMinutes(quotedDriveMinutes: 23), 45);
+    expect(yandexEtaMinutes(routeMeters: 25000), 80);
+
+    // Store in Sergeli → Shahrisabz 25 (≈7 km straight).
+    const store = GeoPoint(latitude: 41.2525728, longitude: 69.2512344);
+    const address = GeoPoint(latitude: 41.311081, longitude: 69.279737);
+    final minutes = yandexEtaMinutes(from: store, to: address)!;
+    expect(minutes, inInclusiveRange(35, 60));
+    expect(minutes % 5, 0);
+
+    expect(yandexEtaMinutes(), isNull);
+    expect(formatEtaMinutes(45, languageCode: 'ru'), '≈ 45 мин');
+    expect(formatEtaMinutes(80, languageCode: 'ru'), '≈ 1 ч 20 мин');
+    expect(formatEtaMinutes(60, languageCode: 'uz'), '≈ 1 soat');
   });
 }
