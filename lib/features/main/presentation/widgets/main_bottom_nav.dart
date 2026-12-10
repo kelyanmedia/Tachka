@@ -9,6 +9,8 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_assets.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_palette.dart';
+import '../../../../app/theme/theme_mode_notifier.dart';
+import '../../../../app/theme/theme_switch_host.dart';
 import '../../../../core/widgets/app_confirm_dialog.dart';
 import '../../../../core/widgets/native_glass.dart';
 import '../../../auth/presentation/actions/session_end_actions.dart';
@@ -17,7 +19,7 @@ import '../../../cart/presentation/providers/cart_provider.dart';
 import '../../../wishlist/presentation/providers/wishlist_provider.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
 import 'glass_tab_bar.dart';
-import 'quick_profile_sheet.dart';
+import 'quick_profile_menu.dart';
 
 /// Bottom navigation.
 ///
@@ -135,9 +137,34 @@ class MainBottomNav extends ConsumerWidget {
         : 'home.nav_login'.tr();
 
     Future<void> openQuickMenu() async {
-      final action = await QuickProfileSheet.show(context);
+      final size = MediaQuery.sizeOf(context);
+      final inset = horizontalInset(context);
+      final barTop = NativeGlass.isSupported
+          ? nativeBarHeight(context)
+          : barHeight + bottomGapOf(context);
+      final action = await QuickProfileMenu.show(
+        context,
+        anchorBottom: barTop + 6,
+        anchorRight: inset,
+      );
       if (action == null || !context.mounted) return;
       switch (action) {
+        case QuickProfileAction.toggleTheme:
+          // Let the menu fade out first: the theme switch snapshots the
+          // screen for its reveal animation.
+          await Future<void>.delayed(const Duration(milliseconds: 230));
+          if (!context.mounted) return;
+          void apply() => ref.read(themeModeProvider.notifier).toggle();
+          final host = ThemeSwitchHost.of(context);
+          final origin = Offset(
+            size.width - inset - 32,
+            size.height - barTop / 2,
+          );
+          if (host == null) {
+            apply();
+          } else {
+            await host.switchTheme(origin: origin, apply: apply);
+          }
         case QuickProfileAction.openProfile:
           if (currentIndex != _profileIndex) onTap(_profileIndex);
           context.go(RouteNames.profile);

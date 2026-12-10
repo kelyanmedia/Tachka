@@ -570,8 +570,8 @@
     "press_back_again": "Chiqish uchun yana bir marta bosing"
   },
   "quick_menu": {
-    "all_settings": "Barcha sozlamalar",
-    "all_settings_subtitle": "Profil, buyurtmalar, manzillar",
-    "login_subtitle": "Buyurtmalar, manzillar va bonuslar"
+    "light_mode": "Yorug' rejimni yoqish",
+    "dark_mode": "Tungi rejimni yoqish",
+    "settings": "Sozlamalar"
   }
 }

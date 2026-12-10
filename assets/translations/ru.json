@@ -570,8 +570,8 @@
     "press_back_again": "Нажмите ещё раз, чтобы выйти"
   },
   "quick_menu": {
-    "all_settings": "Все настройки",
-    "all_settings_subtitle": "Профиль, заказы, адреса",
-    "login_subtitle": "Заказы, адреса и бонусы"
+    "light_mode": "Включить светлый режим",
+    "dark_mode": "Включить тёмный режим",
+    "settings": "Настройки"
   }
 }

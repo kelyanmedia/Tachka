@@ -570,8 +570,8 @@
     "press_back_again": "Press back again to exit"
   },
   "quick_menu": {
-    "all_settings": "All settings",
-    "all_settings_subtitle": "Profile, orders, addresses",
-    "login_subtitle": "Orders, addresses and bonuses"
+    "light_mode": "Switch to light mode",
+    "dark_mode": "Switch to dark mode",
+    "settings": "Settings"
   }
 }
