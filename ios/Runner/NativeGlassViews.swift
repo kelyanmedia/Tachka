@@ -71,7 +71,9 @@ private final class LayoutReportingTabBar: UITabBar {
   }
 }
 
-private final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelegate {
+private final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITabBarDelegate,
+  UIGestureRecognizerDelegate
+{
   private let container: UIView
   private let tabBar = LayoutReportingTabBar()
   /// Dark capsule under the glass platter: keeps the glass dark (and the
@@ -79,6 +81,12 @@ private final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITa
   private let backdrop = UIView()
   private var isDark = true
   private let channel: FlutterMethodChannel
+  /// A press-and-hold opened a menu: the tap the bar reports on release
+  /// must not switch tabs.
+  private var suppressSelect = false
+  /// Only this tab opens a menu on press-and-hold (-1: none).
+  private var longPressIndex = -1
+  private var selectedBeforeLongPress: UITabBarItem?
 
   init(
     frame: CGRect,
@@ -113,6 +121,13 @@ private final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITa
     }
     tabBar.setItems(items, animated: false)
     apply(args)
+
+    let longPress = UILongPressGestureRecognizer(
+      target: self, action: #selector(handleLongPress(_:)))
+    longPress.minimumPressDuration = 0.45
+    longPress.cancelsTouchesInView = true
+    longPress.delegate = self
+    tabBar.addGestureRecognizer(longPress)
 
     channel.setMethodCallHandler { [weak self] call, result in
       guard let self else { return }
@@ -166,6 +181,7 @@ private final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITa
 
   private func apply(_ args: [String: Any]) {
     isDark = args["isDark"] as? Bool ?? true
+    if let index = args["longPressIndex"] as? Int { longPressIndex = index }
     container.overrideUserInterfaceStyle = isDark ? .dark : .light
     backdrop.backgroundColor = color(fromArgb: args["backdropColor"])
       ?? (isDark ? UIColor(white: 0.08, alpha: 0.72) : UIColor(white: 1, alpha: 0.7))
@@ -205,7 +221,54 @@ private final class GlassTabBarPlatformView: NSObject, FlutterPlatformView, UITa
   }
 
   func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
+    if suppressSelect {
+      suppressSelect = false
+      if let previous = selectedBeforeLongPress { tabBar.selectedItem = previous }
+      return
+    }
     channel.invokeMethod("select", arguments: item.tag)
+  }
+
+  func gestureRecognizer(
+    _ gestureRecognizer: UIGestureRecognizer,
+    shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+  ) -> Bool { true }
+
+  /// Tabs are laid out evenly across the glass capsule.
+  private func itemIndex(at point: CGPoint) -> Int? {
+    let count = tabBar.items?.count ?? 0
+    guard count > 0 else { return nil }
+    let frame = platterFrame() ?? tabBar.frame
+    guard frame.width > 0 else { return nil }
+    let raw = Int(((point.x - frame.minX) / frame.width) * CGFloat(count))
+    return min(max(raw, 0), count - 1)
+  }
+
+  @objc private func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
+    switch recognizer.state {
+    case .began:
+      guard let index = itemIndex(at: recognizer.location(in: container)),
+        index == longPressIndex
+      else { return }
+      selectedBeforeLongPress = tabBar.selectedItem
+      suppressSelect = true
+      UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+      channel.invokeMethod("longPress", arguments: index)
+    case .ended, .cancelled, .failed:
+      guard suppressSelect else { return }
+      // The bar reports its tap right after release; drop the guard later
+      // so the next real tap still works if no tap was reported.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+        guard let self else { return }
+        self.suppressSelect = false
+        if let previous = self.selectedBeforeLongPress, self.tabBar.selectedItem !== previous {
+          self.tabBar.selectedItem = previous
+        }
+        self.selectedBeforeLongPress = nil
+      }
+    default:
+      break
+    }
   }
 
   func view() -> UIView { container }

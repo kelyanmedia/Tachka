@@ -9,12 +9,15 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_assets.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_palette.dart';
+import '../../../../core/widgets/app_confirm_dialog.dart';
 import '../../../../core/widgets/native_glass.dart';
+import '../../../auth/presentation/actions/session_end_actions.dart';
 import '../../../auth/presentation/providers/auth_session_provider.dart';
 import '../../../cart/presentation/providers/cart_provider.dart';
 import '../../../wishlist/presentation/providers/wishlist_provider.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
 import 'glass_tab_bar.dart';
+import 'quick_profile_sheet.dart';
 
 /// Bottom navigation.
 ///
@@ -104,8 +107,9 @@ class MainBottomNav extends ConsumerWidget {
     final avatarUrl = isAuthenticated
         ? ref.watch(userProfileProvider).avatarPath?.trim()
         : null;
-    final profileImageUrl =
-        (avatarUrl != null && avatarUrl.isNotEmpty) ? avatarUrl : null;
+    final profileImageUrl = (avatarUrl != null && avatarUrl.isNotEmpty)
+        ? avatarUrl
+        : null;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Same colours for both bars so iOS and Android look identical.
@@ -118,12 +122,49 @@ class MainBottomNav extends ConsumerWidget {
     final cartBadge = badgeText(cartCount);
     final wishlistBadge = badgeText(wishlistCount);
     String badgeFor(String route) => switch (route) {
-          RouteNames.cart => cartBadge,
-          RouteNames.wishlist => wishlistBadge,
-          _ => '',
-        };
-    final profileTitle =
-        (isAuthenticated ? 'home.nav_profile' : 'home.nav_login').tr();
+      RouteNames.cart => cartBadge,
+      RouteNames.wishlist => wishlistBadge,
+      _ => '',
+    };
+    final profileTitle = isAuthenticated
+        ? (tabName(
+                ref.watch(userProfileProvider).fullName,
+                fallback: ref.watch(authSessionProvider).userName,
+              ) ??
+              'home.nav_profile'.tr())
+        : 'home.nav_login'.tr();
+
+    Future<void> openQuickMenu() async {
+      final action = await QuickProfileSheet.show(context);
+      if (action == null || !context.mounted) return;
+      switch (action) {
+        case QuickProfileAction.openProfile:
+          if (currentIndex != _profileIndex) onTap(_profileIndex);
+          context.go(RouteNames.profile);
+        case QuickProfileAction.myData:
+          context.push(RouteNames.myData);
+        case QuickProfileAction.language:
+          context.push(RouteNames.appLanguage);
+        case QuickProfileAction.login:
+          context.push(RouteNames.login);
+        case QuickProfileAction.logout:
+          final confirmed = await AppConfirmDialog.show(
+            context,
+            message: 'profile.logout_confirm'.tr(),
+          );
+          if (confirmed != true || !context.mounted) return;
+          await performLogout(
+            context,
+            ref,
+            onError: (message) {
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(message)));
+            },
+          );
+      }
+    }
 
     void select(int index) {
       if (index == _profileIndex && !isAuthenticated) {
@@ -162,6 +203,8 @@ class MainBottomNav extends ConsumerWidget {
               ),
             ],
             onSelect: select,
+            longPressIndex: _profileIndex,
+            onLongPress: openQuickMenu,
           ),
         ),
       );
@@ -200,11 +243,30 @@ class MainBottomNav extends ConsumerWidget {
               ),
             ],
             onSelect: select,
+            longPressIndex: _profileIndex,
+            onLongPress: openQuickMenu,
           ),
         ),
       ),
     );
   }
+}
+
+/// Customer's first name for the profile tab, shortened so it fits under
+/// the icon: «Александра» → «Александ…».
+@visibleForTesting
+String? tabName(String? fullName, {String? fallback, int maxChars = 9}) {
+  String firstWord(String? raw) {
+    final parts = (raw ?? '').trim().split(RegExp(r'\s+'));
+    return parts.isEmpty ? '' : parts.first;
+  }
+
+  var name = firstWord(fullName);
+  if (name.isEmpty) name = firstWord(fallback);
+  if (name.isEmpty) return null;
+  final chars = name.characters;
+  if (chars.length <= maxChars) return name;
+  return '${chars.take(maxChars - 1)}…';
 }
 
 class _NavItem {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
@@ -42,6 +43,8 @@ class GlassTabBar extends StatefulWidget {
     required this.items,
     required this.selectedIndex,
     required this.onSelect,
+    this.longPressIndex,
+    this.onLongPress,
     required this.isDark,
     required this.activeColor,
     required this.inactiveColor,
@@ -51,6 +54,10 @@ class GlassTabBar extends StatefulWidget {
   final List<GlassTabItem> items;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
+
+  /// Tab that opens a menu on press-and-hold (no selection happens then).
+  final int? longPressIndex;
+  final VoidCallback? onLongPress;
   final bool isDark;
   final Color activeColor;
   final Color inactiveColor;
@@ -116,6 +123,7 @@ class _GlassTabBarState extends State<GlassTabBar>
 
   @override
   void dispose() {
+    _cancelLongPress();
     _position.dispose();
     _lift.dispose();
     super.dispose();
@@ -142,12 +150,34 @@ class _GlassTabBarState extends State<GlassTabBar>
     widget.onSelect(index);
   }
 
+  Timer? _longPressTimer;
+  bool _longPressed = false;
+  Offset _downPosition = Offset.zero;
+
+  void _cancelLongPress() {
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
+  }
+
   void _onDown(PointerDownEvent event) {
     if (_pointer != null) return;
     _pointer = event.pointer;
     _dragSpeed = 0;
     final index = _indexAt(event.localPosition.dx);
     _hoverIndex = index;
+    _longPressed = false;
+    _downPosition = event.localPosition;
+    _cancelLongPress();
+    if (widget.onLongPress != null && index == widget.longPressIndex) {
+      _longPressTimer = Timer(const Duration(milliseconds: 450), () {
+        if (_pointer == null || !mounted) return;
+        _longPressed = true;
+        HapticFeedback.mediumImpact();
+        _lift.reverse();
+        _settleTo(widget.selectedIndex);
+        widget.onLongPress?.call();
+      });
+    }
     // FabBar: move the indicator on touch down so the glass reacts to any tab.
     _settleTo(index);
     _lift.forward();
@@ -155,7 +185,10 @@ class _GlassTabBarState extends State<GlassTabBar>
   }
 
   void _onMove(PointerMoveEvent event) {
-    if (event.pointer != _pointer) return;
+    if (event.pointer != _pointer || _longPressed) return;
+    if ((event.localPosition - _downPosition).distance > 12) {
+      _cancelLongPress();
+    }
     final slot =
         (event.localPosition.dx - GlassTabBar.contentPadding) / _segmentWidth -
         0.5;
@@ -174,6 +207,14 @@ class _GlassTabBarState extends State<GlassTabBar>
 
   void _onUp(PointerUpEvent event) {
     if (event.pointer != _pointer) return;
+    _cancelLongPress();
+    if (_longPressed) {
+      _longPressed = false;
+      _pointer = null;
+      _dragSpeed = 0;
+      _settleTo(widget.selectedIndex);
+      return;
+    }
     final index = _indexAt(event.localPosition.dx);
     _pointer = null;
     _dragSpeed = 0;
@@ -190,6 +231,14 @@ class _GlassTabBarState extends State<GlassTabBar>
 
   void _onCancel(PointerCancelEvent event) {
     if (event.pointer != _pointer) return;
+    _cancelLongPress();
+    if (_longPressed) {
+      _longPressed = false;
+      _pointer = null;
+      _dragSpeed = 0;
+      _settleTo(widget.selectedIndex);
+      return;
+    }
     final index = _hoverIndex;
     _pointer = null;
     _dragSpeed = 0;
@@ -244,9 +293,9 @@ class _GlassTabBarState extends State<GlassTabBar>
           gestures: {
             EagerGestureRecognizer:
                 GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
-              EagerGestureRecognizer.new,
-              (instance) {},
-            ),
+                  EagerGestureRecognizer.new,
+                  (instance) {},
+                ),
           },
           child: Listener(
             behavior: HitTestBehavior.opaque,
@@ -258,86 +307,89 @@ class _GlassTabBarState extends State<GlassTabBar>
               width: width,
               height: height,
               child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(child: glass),
-                Positioned.fill(
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([_position, _lift]),
-                    builder: (context, _) {
-                      final lift = Curves.easeOutCubic.transform(_lift.value);
-                      final speed = _pointer != null
-                          ? _dragSpeed * 18
-                          : _position.isAnimating
-                              ? _position.velocity.abs()
-                              : 0.0;
-                      final stretch = (speed * 0.03).clamp(0.0, 0.22);
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(child: glass),
+                  Positioned.fill(
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge([_position, _lift]),
+                      builder: (context, _) {
+                        final lift = Curves.easeOutCubic.transform(_lift.value);
+                        final speed = _pointer != null
+                            ? _dragSpeed * 18
+                            : _position.isAnimating
+                            ? _position.velocity.abs()
+                            : 0.0;
+                        final stretch = (speed * 0.03).clamp(0.0, 0.22);
 
-                      // iOS 26: the selected pill is a bit wider than its
-                      // segment but never leaves the bar.
-                      final restWidth = _segmentWidth * _indicatorWidthFactor;
-                      final center =
-                          pad + (_position.value + 0.5) * _segmentWidth;
-                      final restLeft = (center - restWidth / 2)
-                          .clamp(pad, width - pad - restWidth)
-                          .toDouble();
-                      final rest = Rect.fromLTWH(
-                        restLeft,
-                        pad,
-                        restWidth,
-                        height - pad * 2,
-                      );
-                      final lens = Rect.fromCenter(
-                        center: rest.center,
-                        width: rest.width * (1 + lift * 0.14 + stretch),
-                        height:
-                            rest.height * (1 + lift * 0.28 - stretch * 0.25),
-                      );
-                      final lensShape = RRect.fromRectAndRadius(
-                        lens,
-                        Radius.circular(lens.height / 2),
-                      );
-                      final magnify = 1 + lift * 0.10;
-                      final barCenter = Offset(width / 2, height / 2);
+                        // iOS 26: the selected pill is a bit wider than its
+                        // segment but never leaves the bar.
+                        final restWidth = _segmentWidth * _indicatorWidthFactor;
+                        final center =
+                            pad + (_position.value + 0.5) * _segmentWidth;
+                        final restLeft = (center - restWidth / 2)
+                            .clamp(pad, width - pad - restWidth)
+                            .toDouble();
+                        final rest = Rect.fromLTWH(
+                          restLeft,
+                          pad,
+                          restWidth,
+                          height - pad * 2,
+                        );
+                        final lens = Rect.fromCenter(
+                          center: rest.center,
+                          width: rest.width * (1 + lift * 0.14 + stretch),
+                          height:
+                              rest.height * (1 + lift * 0.28 - stretch * 0.25),
+                        );
+                        final lensShape = RRect.fromRectAndRadius(
+                          lens,
+                          Radius.circular(lens.height / 2),
+                        );
+                        final magnify = 1 + lift * 0.10;
+                        final barCenter = Offset(width / 2, height / 2);
 
-                      return Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Positioned.fromRect(
-                            rect: lens,
-                            child: CustomPaint(
-                              painter: _IndicatorPainter(
-                                isDark: isDark,
-                                restingTint: restingTint,
-                                lift: lift,
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Positioned.fromRect(
+                              rect: lens,
+                              child: CustomPaint(
+                                painter: _IndicatorPainter(
+                                  isDark: isDark,
+                                  restingTint: restingTint,
+                                  lift: lift,
+                                ),
                               ),
                             ),
-                          ),
-                          Positioned.fill(
-                            child: ClipPath(
-                              clipper: _LensClipper(lensShape, outside: true),
-                              child: baseRow,
-                            ),
-                          ),
-                          Positioned.fill(
-                            child: ClipPath(
-                              clipper: _LensClipper(lensShape, outside: false),
-                              child: Transform.scale(
-                                scale: magnify,
-                                origin: lens.center - barCenter,
-                                child: accentRow,
+                            Positioned.fill(
+                              child: ClipPath(
+                                clipper: _LensClipper(lensShape, outside: true),
+                                child: baseRow,
                               ),
                             ),
-                          ),
-                        ],
-                      );
-                    },
+                            Positioned.fill(
+                              child: ClipPath(
+                                clipper: _LensClipper(
+                                  lensShape,
+                                  outside: false,
+                                ),
+                                child: Transform.scale(
+                                  scale: magnify,
+                                  origin: lens.center - barCenter,
+                                  child: accentRow,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
-                ),
-                Positioned.fill(child: badgeRow),
-              ],
+                  Positioned.fill(child: badgeRow),
+                ],
+              ),
             ),
-          ),
           ),
         );
       },
@@ -594,10 +646,7 @@ class _TabContent extends StatelessWidget {
 Widget _tabGlyph({required GlassTabItem item, required Color color}) {
   final imageUrl = item.imageUrl?.trim() ?? '';
   if (imageUrl.isNotEmpty) {
-    return ProfileAvatar(
-      imageUrl: imageUrl,
-      size: GlassTabBar.iconSize,
-    );
+    return ProfileAvatar(imageUrl: imageUrl, size: GlassTabBar.iconSize);
   }
 
   return SvgPicture.asset(

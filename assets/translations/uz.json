@@ -568,5 +568,10 @@
     "feature_developing_title": "Ishlanmoqda",
     "feature_developing_subtitle": "Bu bo‘lim tez orada paydo bo‘ladi",
     "press_back_again": "Chiqish uchun yana bir marta bosing"
+  },
+  "quick_menu": {
+    "all_settings": "Barcha sozlamalar",
+    "all_settings_subtitle": "Profil, buyurtmalar, manzillar",
+    "login_subtitle": "Buyurtmalar, manzillar va bonuslar"
   }
 }

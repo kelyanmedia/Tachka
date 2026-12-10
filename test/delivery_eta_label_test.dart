@@ -19,9 +19,13 @@ void main() {
     expect(
         deliveryEtaLabel(_method('bts', 2, 5), languageCode: 'ru'), '2–5 дней');
     expect(deliveryEtaLabel(_method('detail_shop', 3, 7), languageCode: 'ru'),
-        'В течение недели');
+        'В течение 3 дней');
     expect(deliveryEtaLabel(_method('detail_shop', 3, 7), languageCode: 'uz'),
-        'Bir hafta ichida');
+        '3 kun ichida');
+    expect(deliveryEtaLabel(_method('detail_shop', 3, 7), languageCode: 'en'),
+        'Within 3 days');
+    expect(deliveryEtaLabel(_method('courier', 3, 7), languageCode: 'ru'),
+        'В течение недели');
     expect(deliveryEtaLabel(_method('pickup', 0, 1), languageCode: 'ru'),
         'до 1 дня');
     expect(deliveryEtaLabel(_method('bts', 2, 5), languageCode: 'uz'),

@@ -568,5 +568,10 @@
     "feature_developing_title": "В разработке",
     "feature_developing_subtitle": "Этот раздел скоро появится",
     "press_back_again": "Нажмите ещё раз, чтобы выйти"
+  },
+  "quick_menu": {
+    "all_settings": "Все настройки",
+    "all_settings_subtitle": "Профиль, заказы, адреса",
+    "login_subtitle": "Заказы, адреса и бонусы"
   }
 }

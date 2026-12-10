@@ -568,5 +568,10 @@
     "feature_developing_title": "Coming soon",
     "feature_developing_subtitle": "This section is still in development",
     "press_back_again": "Press back again to exit"
+  },
+  "quick_menu": {
+    "all_settings": "All settings",
+    "all_settings_subtitle": "Profile, orders, addresses",
+    "login_subtitle": "Orders, addresses and bonuses"
   }
 }

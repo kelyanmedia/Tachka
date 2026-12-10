@@ -15,6 +15,11 @@ String? deliveryEtaLabel(
   final explicit = method.etaLabel.trim();
   if (explicit.isNotEmpty) return explicit;
 
+  final withinDays = _withinDaysOverride[method.id];
+  if (withinDays != null) {
+    return formatWithinDays(withinDays, languageCode: languageCode);
+  }
+
   final minDays = method.minEtaDays;
   final maxDays = method.maxEtaDays;
   if (minDays == null && maxDays == null) return null;
@@ -26,6 +31,19 @@ String? deliveryEtaLabel(
     a <= b ? b : a,
     languageCode: languageCode,
   );
+}
+
+/// Methods whose time the shop promises as «в течение N дней» regardless of
+/// the backend range (Detail Shop is configured as 3–7 days there).
+const _withinDaysOverride = <String, int>{'detail_shop': 3};
+
+/// «В течение 3 дней» / «3 kun ichida» / «Within 3 days».
+String formatWithinDays(int days, {required String languageCode}) {
+  return switch (languageCode) {
+    'ru' => 'В течение $days ${_ruDaysGenitive(days)}',
+    'uz' => '$days kun ichida',
+    _ => 'Within $days ${days == 1 ? 'day' : 'days'}',
+  };
 }
 
 String formatEtaDays(int min, int max, {required String languageCode}) {

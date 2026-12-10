@@ -56,11 +56,17 @@ class NativeGlassTabBar extends StatefulWidget {
     required this.selectedColor,
     required this.unselectedColor,
     required this.badgeColor,
+    this.longPressIndex,
+    this.onLongPress,
   });
 
   final List<NativeTabItem> items;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
+
+  /// Tab that opens a menu on press-and-hold (it is not selected then).
+  final int? longPressIndex;
+  final VoidCallback? onLongPress;
   final bool isDark;
   final Color selectedColor;
   final Color unselectedColor;
@@ -178,7 +184,9 @@ class _NativeGlassTabBarState extends State<NativeGlassTabBar> {
       image,
       Rect.fromLTWH(0, 0, srcW, srcH),
       Rect.fromLTWH((px - w) / 2, (px - h) / 2, w, h),
-      Paint()..isAntiAlias = true..filterQuality = FilterQuality.medium,
+      Paint()
+        ..isAntiAlias = true
+        ..filterQuality = FilterQuality.medium,
     );
     final out = await recorder.endRecording().toImage(px, px);
     final bytes = await out.toByteData(format: ui.ImageByteFormat.png);
@@ -196,6 +204,9 @@ class _NativeGlassTabBarState extends State<NativeGlassTabBar> {
       'selectedColor': NativeGlass.argb(widget.selectedColor),
       'unselectedColor': NativeGlass.argb(widget.unselectedColor),
       'badgeColor': NativeGlass.argb(widget.badgeColor),
+      'longPressIndex': widget.onLongPress == null
+          ? -1
+          : (widget.longPressIndex ?? -1),
       if (includeIcons && icons != null) ...{
         'icons': icons,
         'originalIcons': _originalIcons,
@@ -256,6 +267,10 @@ class _NativeGlassTabBarState extends State<NativeGlassTabBar> {
       onPlatformViewCreated: (id) {
         final channel = MethodChannel('carpro/glass_tabbar_$id');
         channel.setMethodCallHandler((call) async {
+          if (call.method == 'longPress') {
+            widget.onLongPress?.call();
+            return;
+          }
           if (call.method == 'select' && call.arguments is int) {
             widget.onSelect(call.arguments as int);
             WidgetsBinding.instance.addPostFrameCallback((_) {
