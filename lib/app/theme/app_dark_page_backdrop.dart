@@ -28,10 +28,15 @@ class AppDarkPageShell extends StatelessWidget {
   final Widget child;
   final bool showLogo;
 
+  /// Opaque page background for the current theme.
+  static Color fillOf(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return isDark ? AppDarkPageBackdrop.backgroundColor : context.scaffoldFill;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fill = isDark ? AppDarkPageBackdrop.backgroundColor : context.scaffoldFill;
+    final fill = fillOf(context);
     final theme = Theme.of(context);
 
     return Stack(

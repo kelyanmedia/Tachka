@@ -6,6 +6,7 @@ import '../../../../app/theme/app_palette.dart';
 import '../../../../app/theme/app_primary_button.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../checkout/presentation/widgets/checkout_input_field.dart';
+import '../../../checkout/presentation/widgets/checkout_phone_field.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
 import '../providers/newsletter_provider.dart';
 
@@ -158,10 +159,10 @@ class _NewsletterSubscribeCardState
             keyboardType: TextInputType.emailAddress,
           ),
           const SizedBox(height: 12),
-          CheckoutInputField(
+          CheckoutPhoneField(
             label: 'auth.phone_number'.tr(),
             controller: _phoneController,
-            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.done,
           ),
           const SizedBox(height: 16),
           SizedBox(

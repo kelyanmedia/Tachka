@@ -56,6 +56,7 @@ import '../../features/onboarding/presentation/providers/onboarding_provider.dar
 import 'app_navigator.dart';
 import 'app_route_observer.dart';
 import 'route_names.dart';
+import 'tab_slide_transition.dart';
 import '../theme/app_dark_page_backdrop.dart';
 
 Widget _darkPage(Widget child, {bool showLogo = true}) =>
@@ -69,14 +70,15 @@ Page<void> _iosPage(GoRouterState state, Widget child, {bool showLogo = true}) {
 }
 
 Page<void> _tabPage(GoRouterState state, Widget child, int index) {
+  TabSlideTransition.registerTab(index);
   return CustomTransitionPage<void>(
     name: 'tab-$index',
     key: state.pageKey,
     child: child,
-    transitionDuration: Duration.zero,
-    reverseTransitionDuration: Duration.zero,
+    transitionDuration: TabSlideTransition.duration,
+    reverseTransitionDuration: TabSlideTransition.duration,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      return child;
+      return TabSlideTransition.build(animation, child);
     },
   );
 }

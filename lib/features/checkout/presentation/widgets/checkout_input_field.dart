@@ -53,7 +53,10 @@ class CheckoutInputField extends StatelessWidget {
     );
   }
 
-  BoxDecoration _fieldDecoration(BuildContext context) {
+  static BoxDecoration fieldDecoration(
+    BuildContext context, {
+    Color? fillColor,
+  }) {
     final isDark = AuthTheme.isDark(context);
 
     return BoxDecoration(
@@ -85,7 +88,7 @@ class CheckoutInputField extends StatelessWidget {
           height: isMultiline ? null : fieldHeight,
           constraints:
               isMultiline ? const BoxConstraints(minHeight: 120) : null,
-          decoration: _fieldDecoration(context),
+          decoration: fieldDecoration(context, fillColor: fillColor),
           padding: EdgeInsets.fromLTRB(
             horizontalPadding,
             isMultiline ? horizontalPadding : 0,

@@ -5,15 +5,37 @@ import 'package:phone_form_field/phone_form_field.dart';
 import '../theme/auth_input_styles.dart';
 import 'auth_country_selector.dart';
 
+/// Phone input with a country picker (all countries, bundled offline by
+/// `phone_numbers_parser`) + dial code + national number.
 class AuthPhoneField extends StatefulWidget {
   const AuthPhoneField({
     super.key,
     required this.controller,
     this.onChanged,
+    this.height,
+    this.decoration,
+    this.textInputAction = TextInputAction.next,
   });
 
   final PhoneController controller;
   final ValueChanged<PhoneNumber>? onChanged;
+
+  /// Defaults to [AuthInputStyles.fieldHeight].
+  final double? height;
+
+  /// Defaults to [AuthInputStyles.fieldDecoration].
+  final BoxDecoration? decoration;
+
+  final TextInputAction textInputAction;
+
+  /// Shown at the top of the country picker, above the full list.
+  static const favoriteCountries = <IsoCode>[
+    IsoCode.UZ,
+    IsoCode.RU,
+    IsoCode.KZ,
+    IsoCode.KG,
+    IsoCode.TJ,
+  ];
 
   @override
   State<AuthPhoneField> createState() => _AuthPhoneFieldState();
@@ -23,7 +45,9 @@ class _AuthPhoneFieldState extends State<AuthPhoneField> {
   final _focusNode = FocusNode();
   late final TextEditingController _textController;
 
-  static const _countryNavigator = CountrySelectorNavigator.modalBottomSheet();
+  static const _countryNavigator = CountrySelectorNavigator.modalBottomSheet(
+    favorites: AuthPhoneField.favoriteCountries,
+  );
 
   @override
   void initState() {
@@ -93,8 +117,8 @@ class _AuthPhoneFieldState extends State<AuthPhoneField> {
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
-      height: AuthInputStyles.fieldHeight,
-      decoration: AuthInputStyles.fieldDecoration(context),
+      height: widget.height ?? AuthInputStyles.fieldHeight,
+      decoration: widget.decoration ?? AuthInputStyles.fieldDecoration(context),
       padding: const EdgeInsets.symmetric(
         horizontal: AuthInputStyles.horizontalPadding,
       ),
@@ -120,7 +144,7 @@ class _AuthPhoneFieldState extends State<AuthPhoneField> {
               controller: _textController,
               focusNode: _focusNode,
               keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.next,
+              textInputAction: widget.textInputAction,
               style: AuthInputStyles.valueStyleFor(context),
               scrollPadding: EdgeInsets.only(bottom: keyboardInset + 48),
               onChanged: _onNationalNumberChanged,

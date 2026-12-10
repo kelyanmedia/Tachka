@@ -122,6 +122,8 @@
   "product": {
     "available_count": "{count} dona sotib olish mumkin",
     "tab_specs": "Xususiyatlari",
+    "spec_more": "Batafsil",
+    "spec_less": "Yashirish",
     "tab_video": "Video sharh",
     "tab_how_to": "Qanday qo'llash",
     "tab_reviews": "Sharhlar",

@@ -12,6 +12,7 @@ import '../../../../app/theme/app_primary_button.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/widgets/tap_area.dart';
 import '../../../checkout/presentation/widgets/checkout_input_field.dart';
+import '../../../checkout/presentation/widgets/checkout_phone_field.dart';
 import '../../../checkout/presentation/widgets/checkout_section_card.dart';
 import '../../../config/presentation/providers/remote_config_provider.dart';
 import '../../../feedback/presentation/providers/feedback_provider.dart';
@@ -224,10 +225,9 @@ class _ContactUsScreenState extends ConsumerState<ContactUsScreen> {
                       fillColor: fieldFill,
                     ),
                     const SizedBox(height: 12),
-                    CheckoutInputField(
+                    CheckoutPhoneField(
                       label: 'auth.phone_number'.tr(),
                       controller: _phoneController,
-                      keyboardType: TextInputType.phone,
                       fillColor: fieldFill,
                     ),
                     const SizedBox(height: 12),

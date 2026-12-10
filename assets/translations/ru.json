@@ -122,6 +122,8 @@
   "product": {
     "available_count": "Можно купить {count} шт",
     "tab_specs": "Характеристики",
+    "spec_more": "Подробнее",
+    "spec_less": "Скрыть",
     "tab_video": "Видеообзор",
     "tab_how_to": "Как применять",
     "tab_reviews": "Отзывы",

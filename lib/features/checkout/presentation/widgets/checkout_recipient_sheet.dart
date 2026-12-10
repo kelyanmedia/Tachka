@@ -9,6 +9,7 @@ import '../../../../core/widgets/app_back_arrow.dart';
 import '../../../../core/widgets/tap_area.dart';
 import '../../../profile/presentation/widgets/profile_avatar.dart';
 import 'checkout_input_field.dart';
+import 'checkout_phone_field.dart';
 import 'checkout_section_card.dart';
 
 class CheckoutRecipient {
@@ -415,7 +416,7 @@ class _CheckoutNewRecipientSheetState extends State<CheckoutNewRecipientSheet> {
   bool get _canSave {
     return _firstName.text.trim().isNotEmpty &&
         _lastName.text.trim().isNotEmpty &&
-        _phone.text.trim().length >= 9;
+        CheckoutPhoneField.isValid(_phone.text);
   }
 
   void _save() {
@@ -487,13 +488,11 @@ class _CheckoutNewRecipientSheetState extends State<CheckoutNewRecipientSheet> {
                   autofillHints: const <String>[],
                 ),
                 const SizedBox(height: 16),
-                CheckoutInputField(
+                CheckoutPhoneField(
                   label: 'checkout.recipient_phone'.tr(),
                   controller: _phone,
                   fillColor: AppBottomSheetTheme.cardBackgroundColor(context),
-                  keyboardType: TextInputType.phone,
                   onChanged: (_) => setState(() {}),
-                  autofillHints: const <String>[],
                 ),
                 const SizedBox(height: 12),
                 Text(

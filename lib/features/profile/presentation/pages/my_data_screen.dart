@@ -14,6 +14,7 @@ import '../../../../app/theme/app_bottom_sheet_theme.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../auth/presentation/theme/auth_theme.dart';
 import '../../../checkout/presentation/widgets/checkout_input_field.dart';
+import '../../../checkout/presentation/widgets/checkout_phone_field.dart';
 import '../../data/models/update_profile_request.dart';
 import '../models/user_profile.dart';
 import '../providers/user_profile_provider.dart';
@@ -557,10 +558,9 @@ class _MyDataScreenState extends ConsumerState<MyDataScreen> {
                           ),
                         ),
                         const SizedBox(height: MyDataScreen.fieldSpacing),
-                        CheckoutInputField(
+                        CheckoutPhoneField(
                           label: 'checkout.phone'.tr(),
                           controller: _phoneController,
-                          keyboardType: TextInputType.phone,
                         ),
                         const SizedBox(height: MyDataScreen.fieldSpacing),
                         CheckoutInputField(

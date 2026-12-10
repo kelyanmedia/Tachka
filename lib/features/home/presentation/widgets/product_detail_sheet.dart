@@ -2148,7 +2148,10 @@ class _ProductImageDots extends StatelessWidget {
   }
 }
 
-class _SpecRow extends StatelessWidget {
+/// One characteristic: `Label ········ Value` when it fits on one line,
+/// otherwise the label above and the value below, wrapped (never cut off).
+/// Very long values show the first lines and a «Подробнее» link.
+class _SpecRow extends StatefulWidget {
   const _SpecRow({
     required this.label,
     required this.value,
@@ -2157,6 +2160,11 @@ class _SpecRow extends StatelessWidget {
   final String label;
   final String value;
 
+  @override
+  State<_SpecRow> createState() => _SpecRowState();
+}
+
+class _SpecRowState extends State<_SpecRow> {
   static const _textHeightBehavior = TextHeightBehavior(
     applyHeightToFirstAscent: false,
     applyHeightToLastDescent: false,
@@ -2165,95 +2173,135 @@ class _SpecRow extends StatelessWidget {
   static const _textStyle = AppTextStyles.caption;
 
   static const _labelDotGap = 8.0;
+  static const _minDotsWidth = 16.0;
+
+  /// Values longer than this many lines are collapsed behind «Подробнее».
+  static const _collapsedMaxLines = 4;
+
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final labelStyle = _textStyle.copyWith(
+    // Merge with the inherited style so measuring uses the same font as Text.
+    final baseStyle = DefaultTextStyle.of(context).style.merge(_textStyle);
+    final labelStyle = baseStyle.copyWith(
       height: 1,
       color: palette.subtitle,
     );
-    final valueStyle = _textStyle.copyWith(
+    final valueStyle = baseStyle.copyWith(
       height: 1,
       color: palette.title,
     );
     final textDirection = Directionality.of(context);
+    // Measure with the user's font size setting — otherwise the text is
+    // measured smaller than it is drawn and gets cut off.
+    final textScaler = MediaQuery.textScalerOf(context);
     final dotColor = AppBottomSheetTheme.specDotColor(context);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final labelPainter = TextPainter(
-          text: TextSpan(text: label, style: labelStyle),
-          textDirection: textDirection,
-          maxLines: 1,
-        )..layout();
+        final maxWidth = constraints.maxWidth;
 
-        final valuePainter = TextPainter(
-          text: TextSpan(text: value, style: valueStyle),
-          textDirection: textDirection,
-          maxLines: 1,
-        )..layout();
-
-        final labelWidth = labelPainter.width;
-        final valueWidth = valuePainter.width;
-        final spaceAfterLabel = (constraints.maxWidth - labelWidth - _labelDotGap)
-            .clamp(0.0, double.infinity);
-
-        if (valueWidth > spaceAfterLabel) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                textHeightBehavior: _textHeightBehavior,
-                style: labelStyle.copyWith(height: 1.3),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                textHeightBehavior: _textHeightBehavior,
-                style: valueStyle.copyWith(height: 1.35),
-              ),
-            ],
-          );
+        double singleLineWidth(String text, TextStyle style) {
+          final painter = TextPainter(
+            text: TextSpan(text: text, style: style),
+            textDirection: textDirection,
+            textScaler: textScaler,
+            maxLines: 1,
+          )..layout();
+          final width = painter.width;
+          painter.dispose();
+          return width;
         }
 
-        final dotWidth = spaceAfterLabel - valueWidth;
-        final valueSlotWidth = valueWidth;
+        final labelWidth = singleLineWidth(widget.label, labelStyle);
+        final valueWidth = singleLineWidth(widget.value, valueStyle);
+        final fitsOnOneLine = !widget.value.contains('\n') &&
+            labelWidth + _labelDotGap + _minDotsWidth + _labelDotGap +
+                    valueWidth <=
+                maxWidth;
 
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              textHeightBehavior: _textHeightBehavior,
-              style: labelStyle,
-            ),
-            const SizedBox(width: _labelDotGap),
-            if (dotWidth > 0)
-              SizedBox(
-                width: dotWidth,
+        if (fitsOnOneLine) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                widget.label,
+                maxLines: 1,
+                softWrap: false,
+                textHeightBehavior: _textHeightBehavior,
+                style: labelStyle,
+              ),
+              const SizedBox(width: _labelDotGap),
+              Expanded(
                 child: CustomPaint(
-                  size: Size(dotWidth, 1),
-                  painter: _DottedLinePainter(
-                    color: dotColor,
-                  ),
+                  size: const Size(double.infinity, 1),
+                  painter: _DottedLinePainter(color: dotColor),
                 ),
               ),
-            SizedBox(
-              width: valueSlotWidth,
-              child: Text(
-                value,
+              const SizedBox(width: _labelDotGap),
+              Text(
+                widget.value,
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 softWrap: false,
                 textAlign: TextAlign.right,
                 textHeightBehavior: _textHeightBehavior,
                 style: valueStyle,
               ),
+            ],
+          );
+        }
+
+        final wrappedValueStyle = valueStyle.copyWith(height: 1.35);
+        final valuePainter = TextPainter(
+          text: TextSpan(text: widget.value, style: wrappedValueStyle),
+          textDirection: textDirection,
+          textScaler: textScaler,
+          maxLines: _collapsedMaxLines,
+        )..layout(maxWidth: maxWidth);
+        final isLong = valuePainter.didExceedMaxLines;
+        valuePainter.dispose();
+        final collapsed = isLong && !_expanded;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.label,
+              textHeightBehavior: _textHeightBehavior,
+              style: labelStyle.copyWith(height: 1.3),
             ),
+            const SizedBox(height: 4),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: Text(
+                widget.value,
+                maxLines: collapsed ? _collapsedMaxLines : null,
+                overflow: collapsed ? TextOverflow.ellipsis : null,
+                textHeightBehavior: _textHeightBehavior,
+                style: wrappedValueStyle,
+              ),
+            ),
+            if (isLong)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 2),
+                  child: Text(
+                    (_expanded ? 'product.spec_less' : 'product.spec_more')
+                        .tr(),
+                    style: baseStyle.copyWith(
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                      color: AuthTheme.linkColor(context),
+                    ),
+                  ),
+                ),
+              ),
           ],
         );
       },

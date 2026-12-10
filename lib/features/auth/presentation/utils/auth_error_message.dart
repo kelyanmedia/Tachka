@@ -202,8 +202,18 @@ bool _isPhoneNotVerified(String code, String blob) {
   return code == 'phone_not_verified' ||
       code == 'unverified' ||
       code == 'phone_unverified' ||
+      code == 'phone_verification_required' ||
+      code == 'verification_required' ||
       blob.contains('не подтвержд') ||
-      blob.contains('not verified');
+      // Server login reply: «Подтвердите номер телефона через SMS».
+      blob.contains('подтвердите номер') ||
+      blob.contains('подтвердите телефон') ||
+      blob.contains('tasdiqlanmagan') ||
+      blob.contains('raqamingizni tasdiqlang') ||
+      blob.contains('raqamni tasdiqlang') ||
+      blob.contains('not verified') ||
+      blob.contains('verify your phone') ||
+      blob.contains('verify phone');
 }
 
 bool _looksUserFacing(String message) {

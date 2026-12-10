@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:phone_form_field/phone_form_field.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/router/app_router.dart';
@@ -174,7 +175,11 @@ class _CarproApp extends ConsumerWidget {
         debugShowCheckedModeBanner: false,
         locale: context.locale,
         supportedLocales: context.supportedLocales,
-        localizationsDelegates: context.localizationDelegates,
+        localizationsDelegates: [
+          ...context.localizationDelegates,
+          // Localized country names in the phone country picker.
+          ...PhoneFieldLocalization.delegates,
+        ],
         builder: _appBuilder,
         home: const _AuthBootstrapScreen(),
       );
@@ -192,7 +197,11 @@ class _CarproApp extends ConsumerWidget {
       themeAnimationCurve: AppThemeAnimation.curve,
       routerConfig: ref.watch(appRouterProvider),
       debugShowCheckedModeBanner: false,
-      localizationsDelegates: context.localizationDelegates,
+      localizationsDelegates: [
+        ...context.localizationDelegates,
+        // Localized country names in the phone country picker.
+        ...PhoneFieldLocalization.delegates,
+      ],
       supportedLocales: context.supportedLocales,
       locale: context.locale,
       builder: (context, child) {

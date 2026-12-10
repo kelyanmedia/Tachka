@@ -60,6 +60,13 @@ void main() {
     expect(classifyAuthError(error), AuthErrorKind.phoneNotVerified);
   });
 
+  test('classifies login reply asking to confirm the phone via SMS', () {
+    final error = from(403, {
+      'message': 'Подтвердите номер телефона через SMS',
+    });
+    expect(classifyAuthError(error), AuthErrorKind.phoneNotVerified);
+  });
+
   test('classifies timeout', () {
     const error = ApiException('Connection timeout. Try again.');
     expect(classifyAuthError(error), AuthErrorKind.timeout);

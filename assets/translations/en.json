@@ -122,6 +122,8 @@
   "product": {
     "available_count": "Available: {count} pcs",
     "tab_specs": "Specs",
+    "spec_more": "More details",
+    "spec_less": "Show less",
     "tab_video": "Video review",
     "tab_how_to": "How to use",
     "tab_reviews": "Reviews",
