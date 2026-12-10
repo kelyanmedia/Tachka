@@ -8,6 +8,7 @@ import '../models/home_models.dart';
 import 'product_card_cart_control.dart';
 import 'product_detail_sheet.dart';
 import 'product_image_backdrop.dart';
+import '../utils/home_image_brightness.dart';
 import '../../../../app/theme/app_palette.dart';
 import '../../../../app/theme/app_text_styles.dart';
 
@@ -176,11 +177,11 @@ class HomeProductCard extends StatelessWidget {
         Positioned(
           top: 10,
           right: 10,
-          child: ProductFavoriteButton(
+          child: _CardFavoriteButton(
             product: product,
+            imagePath: imagePath,
             isOnDarkBackground: isDark,
-            outlineColor: likeOutlineColor,
-            size: 20,
+            fallbackOutline: likeOutlineColor,
           ),
         ),
       ],
@@ -281,6 +282,73 @@ class HomeProductCard extends StatelessWidget {
               height: cardHeight,
               child: column,
             ),
+    );
+  }
+}
+
+/// Heart on the card photo. The empty (not liked) outline follows the photo
+/// under it: white on a dark corner, black on a light one.
+class _CardFavoriteButton extends StatefulWidget {
+  const _CardFavoriteButton({
+    required this.product,
+    required this.imagePath,
+    required this.isOnDarkBackground,
+    required this.fallbackOutline,
+  });
+
+  final HomeProductItem product;
+  final String? imagePath;
+  final bool isOnDarkBackground;
+  final Color fallbackOutline;
+
+  @override
+  State<_CardFavoriteButton> createState() => _CardFavoriteButtonState();
+}
+
+class _CardFavoriteButtonState extends State<_CardFavoriteButton> {
+  bool? _cornerIsDark;
+
+  @override
+  void initState() {
+    super.initState();
+    _probe();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CardFavoriteButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.imagePath != widget.imagePath) _probe();
+  }
+
+  void _probe() {
+    final path = widget.imagePath;
+    if (path == null || path.isEmpty) {
+      _cornerIsDark = null;
+      return;
+    }
+    if (HomeImageBrightness.hasTopRight(path)) {
+      _cornerIsDark = HomeImageBrightness.cachedTopRight(path);
+      return;
+    }
+    _cornerIsDark = null;
+    HomeImageBrightness.isTopRightDark(path).then((value) {
+      if (!mounted || widget.imagePath != path) return;
+      setState(() => _cornerIsDark = value);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final outline = switch (_cornerIsDark) {
+      true => AppColors.white,
+      false => AppColors.grey1000,
+      null => widget.fallbackOutline,
+    };
+    return ProductFavoriteButton(
+      product: widget.product,
+      isOnDarkBackground: widget.isOnDarkBackground,
+      outlineColor: outline,
+      size: 20,
     );
   }
 }
