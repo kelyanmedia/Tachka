@@ -13,6 +13,7 @@ import '../../../profile/presentation/providers/delivery_addresses_provider.dart
 import '../../../profile/presentation/widgets/address_details_sheet.dart';
 import '../../presentation/models/selected_map_location.dart';
 import '../../presentation/pages/map_picker_screen.dart';
+import '../../../orders/presentation/utils/address_geocoder.dart';
 import 'checkout_section_card.dart';
 
 class CheckoutAddressCard extends StatelessWidget {
@@ -182,6 +183,17 @@ class _CheckoutAddressesSheetState extends ConsumerState<CheckoutAddressesSheet>
 
     setState(() => _busy = true);
     try {
+      var point = details.point ?? mapResult.point;
+      if (details.locationTextChanged) {
+        // Street retyped after the pin was dropped: use the typed address.
+        point = await geocodeAddressText(
+              ref,
+              street: details.street,
+              city: details.city,
+            ) ??
+            point;
+        if (!mounted) return;
+      }
       await ref.read(deliveryAddressesProvider.notifier).upsertAddress(
             DeliveryAddress(
               id: 'local-${DateTime.now().millisecondsSinceEpoch}',
@@ -192,7 +204,7 @@ class _CheckoutAddressesSheetState extends ConsumerState<CheckoutAddressesSheet>
               entrance: details.entrance,
               floor: details.floor,
               comment: details.comment,
-              point: details.point ?? mapResult.point,
+              point: point,
             ),
           );
       if (!mounted) return;

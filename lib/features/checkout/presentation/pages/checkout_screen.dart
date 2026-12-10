@@ -213,15 +213,28 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
         '${method.id}|$address|${point.latitude}|${point.longitude}|$promocode';
     if (fingerprint == _quoteFingerprint && _quotedDeliveryFee != null) return;
 
+    final requestId = ++_quoteRequestId;
     setState(() {
       _quotingDelivery = true;
       _quoteFailed = false;
+      // The old price belongs to the old address — never show it as the new.
+      if (fingerprint != _quoteFingerprint) {
+        _quotedDeliveryFee = null;
+        _quotedDriveMinutes = null;
+        _quotedRouteMeters = null;
+        _deliveryQuoteId = null;
+      }
     });
     // Quoted only after an address / method / promo change (never per
     // keystroke): the endpoint allows 20 requests a minute.
     _quoteTimer = Timer(const Duration(milliseconds: 350), () async {
       try {
-        if (_currentDeliveryMethod()?.id != method.id) return;
+        if (_currentDeliveryMethod()?.id != method.id) {
+          if (mounted && requestId == _quoteRequestId) {
+            setState(() => _quotingDelivery = false);
+          }
+          return;
+        }
         final quote = await ref.read(ordersRepositoryProvider).fetchDeliveryQuote(
               address: address,
               latitude: point.latitude,
@@ -229,7 +242,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
               deliveryMethodCode: method.id,
               promocode: promocode,
             );
-        if (!mounted) return;
+        if (!mounted || requestId != _quoteRequestId) return;
         setState(() {
           _quoteFingerprint = fingerprint;
           _quotedDeliveryFee = quote.fee;
@@ -240,7 +253,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
           _quoteFailed = false;
         });
       } catch (_) {
-        if (!mounted) return;
+        if (!mounted || requestId != _quoteRequestId) return;
         setState(() {
           _quotedDeliveryFee = null;
           _quotedDriveMinutes = null;
@@ -318,6 +331,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
   String? _pickupAddress;
   GeoPoint? _deliveryPoint;
   String? _deliveryAddress;
+  /// The customer pinned the point in checkout's map — keep it even though
+  /// it differs from the saved address.
+  bool _deliveryPointPickedOnMap = false;
   RemotePaymentMethod? _selectedPaymentMethod;
   int? _quotedDeliveryFee;
   int? _quotedDriveMinutes;
@@ -328,6 +344,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
   bool _quoteFailed = false;
   Timer? _quoteTimer;
   String _quoteFingerprint = '';
+  /// Only the latest quote request may update the price: an older one
+  /// (previous address) can come back after the new one.
+  int _quoteRequestId = 0;
   bool _isApplyingPromo = false;
   bool _isSubmittingOrder = false;
   bool _checkingExternalPayment = false;
@@ -405,6 +424,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
         _deliveryPoint = result.point;
         _deliveryAddress = result.address;
         _addressController.text = result.address;
+        _deliveryPointPickedOnMap = true;
       }
     });
     if (!isPickup) _scheduleDeliveryQuote();
@@ -838,12 +858,26 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     }
   }
 
+  /// Addresses saved without a pin got the Tashkent-centre placeholder as
+  /// coordinates. Pricing Yandex by it gives every address the same price,
+  /// so treat it as "not pinned" and ask for the map instead.
+  static GeoPoint? _realPoint(GeoPoint? point) {
+    if (point == null) return null;
+    const placeholder = SelectedMapLocation.defaultPickupPoint;
+    if ((point.latitude - placeholder.latitude).abs() < 1e-6 &&
+        (point.longitude - placeholder.longitude).abs() < 1e-6) {
+      return null;
+    }
+    return point;
+  }
+
   void _applyDeliveryAddress(DeliveryAddress address) {
     final line = address.checkoutAddressLine.trim();
     setState(() {
       _selectedAddressId = address.id;
       _deliveryAddress = line;
-      _deliveryPoint = address.point;
+      _deliveryPoint = _realPoint(address.point);
+      _deliveryPointPickedOnMap = false;
       _addressController.text = line;
       final comment = address.comment.trim();
       if (comment.isNotEmpty) {
@@ -861,7 +895,21 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
         break;
       }
     }
-    if (current != null) return;
+    if (current != null) {
+      // The chosen address was edited (e.g. in «Мои адреса»): take the new
+      // text and pin so the Yandex price follows it.
+      final edited = current;
+      final changed =
+          edited.checkoutAddressLine.trim() != (_deliveryAddress ?? '') ||
+              _realPoint(edited.point) != _deliveryPoint;
+      if (changed && !_deliveryPointPickedOnMap) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _selectedAddressId != edited.id) return;
+          _applyDeliveryAddress(edited);
+        });
+      }
+      return;
+    }
 
     DeliveryAddress? chosen;
     for (final address in addresses) {

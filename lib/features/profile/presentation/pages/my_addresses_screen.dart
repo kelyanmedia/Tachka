@@ -18,6 +18,7 @@ import '../../../auth/presentation/theme/auth_theme.dart';
 import '../../../auth/presentation/widgets/circle_widget_surface.dart';
 import '../../../checkout/presentation/models/selected_map_location.dart';
 import '../../../checkout/presentation/pages/map_picker_screen.dart';
+import '../../../orders/presentation/utils/address_geocoder.dart';
 import '../models/delivery_address.dart';
 import '../providers/delivery_addresses_provider.dart';
 import '../widgets/address_details_sheet.dart';
@@ -187,6 +188,21 @@ class _MyAddressesScreenState extends ConsumerState<MyAddressesScreen> {
 
     if (details == null || !mounted) return;
 
+    var point = details.point ?? existing.point;
+    if (details.locationTextChanged) {
+      // The street was retyped without moving the pin — find the new point,
+      // otherwise Yandex keeps pricing the old location.
+      setState(() => _isBusy = true);
+      final geocoded = await geocodeAddressText(
+        ref,
+        street: details.street,
+        city: details.city,
+      );
+      if (!mounted) return;
+      setState(() => _isBusy = false);
+      point = geocoded ?? point;
+    }
+
     await _persist(
       existing.copyWith(
         title: details.title,
@@ -196,7 +212,7 @@ class _MyAddressesScreenState extends ConsumerState<MyAddressesScreen> {
         entrance: details.entrance,
         floor: details.floor,
         comment: details.comment,
-        point: details.point ?? existing.point,
+        point: point,
       ),
     );
   }

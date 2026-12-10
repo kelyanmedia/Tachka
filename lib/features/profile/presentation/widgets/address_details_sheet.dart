@@ -19,6 +19,7 @@ class AddressDetailsResult {
     required this.floor,
     required this.comment,
     this.point,
+    this.locationTextChanged = false,
   });
 
   final String title;
@@ -29,6 +30,10 @@ class AddressDetailsResult {
   final String floor;
   final String comment;
   final GeoPoint? point;
+
+  /// Street or city was edited by hand, so [point] (the old pin) may no
+  /// longer match the address — callers re-geocode it.
+  final bool locationTextChanged;
 }
 
 class AddressDetailsSheet extends StatefulWidget {
@@ -220,6 +225,9 @@ class _AddressDetailsSheetState extends State<AddressDetailsSheet> {
         floor: floor,
         comment: _commentController.text.trim(),
         point: widget.point,
+        locationTextChanged: street.toLowerCase() !=
+                widget.street.trim().toLowerCase() ||
+            city.toLowerCase() != widget.city.trim().toLowerCase(),
       ),
     );
   }
